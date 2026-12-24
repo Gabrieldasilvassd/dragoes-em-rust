@@ -4,3 +4,6 @@ dl/
 *.mmc
 *.log
 .env
+launcher/endereco.txt
+launcher/build/
+*.exe

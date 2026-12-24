@@ -44,6 +44,14 @@ Uma ilha de 293 × 299 blocos com castelo, vila, montanha do dragão, plantaçõ
 | Rurik, o Caçador | Paga por restos de monstros |
 | Ysolde, a Domadora | Vende tudo para domar e montar um dragão |
 
+## Launcher
+
+<p align="center"><img src="docs/launcher.png" alt="Launcher de Eldravar em pixel art, com castelo ao entardecer, o dragão Trovaal voando e o botão Jogar"></p>
+
+Um instalador para Windows que deixa tudo pronto: baixa cada mod do site oficial, confere se o arquivo chegou certo, cria o perfil e abre o launcher oficial do Minecraft, que já entra no servidor. Quando sai uma versão nova, ele se atualiza sozinho. A senha da conta nunca passa por ele, e é preciso ter o Minecraft Java original.
+
+Para montar o seu, coloque `ip:porta` em `launcher/endereco.txt` e rode `launcher/monta.py`.
+
 ## Os três reinos
 
 🔵 **Norvendal** · 🟡 **Solmar** · 🔴 **Brasmonte**
