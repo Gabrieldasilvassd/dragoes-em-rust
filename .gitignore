@@ -1,0 +1,6 @@
+target/
+dl/
+*.jar
+*.mmc
+*.log
+.env
