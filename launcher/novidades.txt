@@ -1,6 +1,7 @@
 ~|1/4|Combate aéreo|Lutar no céu montado no dragão, com fogo, gelo e raio.
 -||Casa do dragão|Um lugar seu para cuidar, alimentar e chocar ovos.
 -||Eventos da semana|Desafios com hora marcada e prêmios.
++|24/12|Jogador com animações|Andar, correr e pular com braços e pernas que dobram.
 +|24/12|A Coroa Partida|A história de Eldravar em 10 capítulos, para seguir se quiser. Use /historia.
 +|24/12|Metas e níveis para clãs|Meta da semana, prêmio no cofre e mais terrenos conforme o clã sobe.
 +|24/12|Dragão voando de frente|A cabeça do dragão agora aponta para onde você voa.

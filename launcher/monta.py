@@ -11,7 +11,7 @@ pega = lambda u: json.loads(urllib.request.urlopen(urllib.request.Request(u, hea
 sha = lambda p: hashlib.sha512(p.read_bytes()).hexdigest()
 comp = max((p for p in (M / 'src/companion/build/libs').glob('*.jar') if 'sources' not in p.name), key=lambda p: p.stat().st_size); shutil.copy(comp, B / 'companion.jar')
 L = ['# pasta/arquivo|sha512|bytes|endereco', f'mods/moddedmc-companion.jar|{sha(comp)}|{comp.stat().st_size}|interno']
-ordem = ['Excalibur', 'Fresh', 'EFA']
+ordem = ['Excalibur', 'Fresh', 'EFA', 'FA+']
 for p in sorted((M / 'cliente-mods/mods').glob('*.jar')) + sorted((M / 'cliente-mods/resourcepacks').glob('*.zip'), key=lambda p: [p.name.startswith(o) for o in ordem].index(True)) + sorted((M / 'cliente-mods/shaderpacks').glob('*.zip')):
     h = sha(p); f = next(f for f in pega(f'https://api.modrinth.com/v2/version_file/{h}?algorithm=sha512')['files'] if f['hashes']['sha512'] == h)
     L.append(f'{p.parent.name}/{p.name}|{h}|{p.stat().st_size}|{f["url"]}')

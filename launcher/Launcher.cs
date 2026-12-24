@@ -20,7 +20,7 @@ using System.Web.Script.Serialization;
 using System.Windows.Forms;
 using Microsoft.Win32;
 [assembly: AssemblyTitle("Eldravar - Reinos de Dragões")]
-[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyVersion("1.2.1.0")]
 
 class Item { public string Caminho, Sha, Url; public long Tamanho; }
 class Aviso : Exception { public Aviso(string m) : base(m) { } }
@@ -105,14 +105,22 @@ static class Pacote {
         }
         // Tira só o que este launcher instalou antes e saiu da lista; mods da própria pessoa ficam.
         var reg = Path.Combine(jogo, "instalados.txt"); var novos = itens.Select(i => i.Caminho).ToArray();
-        if (File.Exists(reg)) foreach (var v in File.ReadAllLines(reg).Except(novos).Where(v => !v.Contains("..") && (v.StartsWith("mods/") || v.StartsWith("resourcepacks/") || v.StartsWith("shaderpacks/")))) { var p = Path.Combine(jogo, v.Replace('/', '\\')); if (File.Exists(p)) File.Delete(p); }
+        var antes = File.Exists(reg) ? File.ReadAllLines(reg) : new string[0];
+        foreach (var v in antes.Except(novos).Where(v => !v.Contains("..") && (v.StartsWith("mods/") || v.StartsWith("resourcepacks/") || v.StartsWith("shaderpacks/")))) { var p = Path.Combine(jogo, v.Replace('/', '\\')); if (File.Exists(p)) File.Delete(p); }
         File.WriteAllLines(reg, novos);
         diz("Preparando o jogo...", 1);
         var pv = Path.Combine(mc, "versions", Versao); Directory.CreateDirectory(pv);
         File.WriteAllText(Path.Combine(pv, Versao + ".json"), Endereco == "" ? Texto("versao.json").Replace("\"--quickPlayMultiplayer\", \"@ENDERECO@\"", "") : Texto("versao.json").Replace("@ENDERECO@", Endereco));
         var op = Path.Combine(jogo, "options.txt");
         if (!File.Exists(op)) File.WriteAllText(op, "lang:pt_br\nresourcePacks:[\"vanilla\"" + string.Concat(itens.Where(i => i.Caminho.StartsWith("resourcepacks/")).Select(i => ",\"file/" + i.Caminho.Substring(14) + "\"")) + "]\n");
+        else LigarNovos(op, novos.Except(antes));
         var sv = Path.Combine(jogo, "servers.dat"); if (Endereco != "" && !File.Exists(sv)) File.WriteAllBytes(sv, Servidores());
+    }
+    // Liga só os pacotes que acabaram de entrar na lista; o que a pessoa desligou antes continua desligado.
+    static void LigarNovos(string op, IEnumerable<string> novos) {
+        var l = File.ReadAllLines(op); int n = Array.FindIndex(l, x => x.StartsWith("resourcePacks:[") && x.EndsWith("]")); if (n < 0) return;
+        foreach (var v in novos.Where(x => x.StartsWith("resourcepacks/"))) { var nome = "\"file/" + v.Substring(14) + "\""; if (!l[n].Contains(nome)) l[n] = l[n].Substring(0, l[n].Length - 1) + (l[n].EndsWith("[]") ? "" : ",") + nome + "]"; }
+        File.WriteAllLines(op, l);
     }
     // Shaders oferecidos na aba: nome, começo do arquivo no pacote, explicação. O primeiro é o recomendado.
     public static readonly string[][] Shaders = { new[] { "MakeUp", "MakeUp", "Leve: luz e água bonitas" }, new[] { "Complementary", "Complementary", "Mais bonito, pede placa melhor" } };
@@ -351,6 +359,9 @@ static class Programa {
             try { foreach (var ruim in new[] { "mods/../x.jar|" + new string('a', 128) + "|1|interno", "mods/x.jar|" + new string('a', 128) + "|1|http://cdn.modrinth.com/x", "mods/x.jar|" + new string('a', 128) + "|1|https://evil.com/x", "x.exe|" + new string('a', 128) + "|1|interno" }) { bool passou = true; try { Pacote.Ler(ruim); } catch (InvalidDataException) { passou = false; } if (passou) throw new Exception("lista perigosa aceita: " + ruim); }
                 if (Pacote.LerNovidades("lixo\n~|3/4|A|b\n+|hoje|C|d\n?|x|y|z").Count != 2 || Pacote.Andamento("3/4") != 0.75 || Pacote.Andamento("9/0") != 0 || Pacote.Andamento("9/3") != 1 || Pacote.Novidades(false).Count == 0) throw new Exception("novidades lidas errado");
                 Pacote.Instalar(a[1], (t, p) => { }); Pacote.Perfil(a[1]);
+                var op = Path.Combine(a[1], "eldravar", "options.txt"); var reg = Path.Combine(a[1], "eldravar", "instalados.txt"); var ultimo = File.ReadAllLines(reg).Last(x => x.StartsWith("resourcepacks/")); // atualização: liga o pacote novo e respeita o desligado
+                File.WriteAllText(op, "fov:0.5\nresourcePacks:[\"vanilla\"]\n"); File.WriteAllLines(reg, File.ReadAllLines(reg).Where(x => x != ultimo)); Pacote.Instalar(a[1], (t, p) => { });
+                if (File.ReadAllText(op).Replace("\r", "") != "fov:0.5\nresourcePacks:[\"vanilla\",\"file/" + ultimo.Substring(14) + "\"]\n") throw new Exception("pacote novo não ligou direito");
                 var ini = Path.Combine(Pacote.Pasta(a[1], "config"), "iris.properties"); File.WriteAllText(ini, "maxShadowRenderDistance=8\nenableShaders=false\nshaderPack=\n"); if (Pacote.TemShader(a[1], 0) || Pacote.ShaderAtual(a[1]) != "") throw new Exception("shader entrou sem pedir");
                 Pacote.LigarShader(a[1], 0, (t, p) => { }); if (!Pacote.TemShader(a[1], 0) || Pacote.ShaderAtual(a[1]) != "MakeUp" || !File.ReadAllText(ini).Contains("maxShadowRenderDistance=8")) throw new Exception("shader não ligou");
                 Pacote.LigarShader(a[1], -1, null); if (Pacote.ShaderAtual(a[1]) != "") throw new Exception("shader não desligou");
