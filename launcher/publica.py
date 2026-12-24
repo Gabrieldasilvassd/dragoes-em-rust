@@ -16,4 +16,4 @@ roda('gh', 'release', 'create', f'launcher-{v}', str(exe), str(comp), '--repo', 
 (G / 'launcher').mkdir(exist_ok=True)
 for n in ('Launcher.cs', 'monta.py', 'publica.py', 'arte.py', 'fundo.png', 'icone.png'): shutil.copy(A / n, G / 'launcher' / n)
 (G / 'launcher/pacote.txt').write_text(lista, encoding='utf-8', newline='\n')
-roda('git', 'add', 'launcher', d=G); roda('git', 'commit', '-m', f'Launcher {v}: {nota}', d=G); roda('git', 'push', d=G)
+roda('git', 'add', 'launcher', 'README.md', d=G); roda('git', 'commit', '-m', f'Launcher {v}: {nota}\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>', d=G); roda('git', 'push', d=G)
