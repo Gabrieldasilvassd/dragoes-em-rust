@@ -129,8 +129,11 @@ for z0 in range(0, LZ, 32):
         funcao(f'tentar/{k}', [f'scoreboard players set #ok eld 0', f'{CENTRO} {carregado} run scoreboard players set #ok eld 1',
             f'execute if score #ok eld matches 1 {CENTRO[8:]} run function {NS}:reino/{k}', f'execute if score #ok eld matches 0 run schedule function {NS}:tentar/{k} 1s'])
 total = len(pedacos)
-quadras = [f'~{x} ~{z} ~{x + 149} ~{z + 149}' for x in (-150, 0) for z in (-100, 50)]
-funcao('fundar', ['kill @e[type=minecraft:marker,tag=eld_centro]', 'scoreboard players set #pedacos eld 0'] + [f'forceload add {q}' for q in quadras]
+# O `tentar` exige os 32x32 inteiros de cada pedaço, então a área passa da borda do reino.
+quadras = [f'~{a} ~{b} ~{c} ~{d}' for a, c in ((-150, 12), (13, 175)) for b, d in ((-100, 62), (63, 225))]
+# Sem jogador perto o centro ainda não está carregado, e um marcador criado ali se perderia.
+funcao('fundar', [f'forceload add {q}' for q in quadras] + ['execute unless loaded ~ ~ ~ run say Carregando o terreno. Repita o comando em 20 segundos.', f'execute if loaded ~ ~ ~ run function {NS}:erguer'])
+funcao('erguer', ['kill @e[type=minecraft:marker,tag=eld_centro]', 'scoreboard players set #pedacos eld 0']
     # O mar fica em y=62: a altura do reino é fixa, só importa onde a pessoa está.
     + ['execute align xyz positioned ~0.5 ~ ~0.5 run summon minecraft:marker ~ 75 ~ {Tags:["eld_centro"]}', 'say Erguendo o reino de Eldravar. Leva cerca de um minuto.']
     + [f'schedule function {NS}:tentar/{k} {100 + 6 * k}t' for k in pedacos] + [f'schedule function {NS}:conferir {100 + 6 * total}t'])

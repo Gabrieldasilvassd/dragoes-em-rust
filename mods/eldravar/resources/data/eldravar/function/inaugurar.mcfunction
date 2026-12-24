@@ -58,8 +58,8 @@ execute positioned ~-88 ~35 ~30 rotated 180 0 run marcarwarp ninho
 execute positioned ~66 ~-9 ~119 rotated 0 0 run marcarwarp mago
 function eldravar:npcs
 setworldspawn ~ ~-9 ~104
-forceload remove ~-150 ~-100 ~-1 ~49
-forceload remove ~-150 ~50 ~-1 ~199
-forceload remove ~0 ~-100 ~149 ~49
-forceload remove ~0 ~50 ~149 ~199
+forceload remove ~-150 ~-100 ~12 ~62
+forceload remove ~-150 ~63 ~12 ~225
+forceload remove ~13 ~-100 ~175 ~62
+forceload remove ~13 ~63 ~175 ~225
 tellraw @a {"text":"O reino de Eldravar está de pé! Use /spawn para chegar.","color":"gold"}
