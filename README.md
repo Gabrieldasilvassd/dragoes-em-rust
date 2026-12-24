@@ -3,13 +3,13 @@
 <p align="center">
 <img src="https://img.shields.io/badge/Minecraft-Java%2026.3-3a5a98" alt="Minecraft Java 26.3">
 <img src="https://img.shields.io/badge/feito%20em-Rust-b7410e" alt="Feito em Rust">
-<img src="https://img.shields.io/badge/situação-em%20desenvolvimento-d9a441" alt="Em desenvolvimento">
+<img src="https://img.shields.io/badge/servidor-aberto-4c8c6b" alt="Servidor aberto">
 <img src="https://img.shields.io/badge/licença-LGPL--3.0-4c8c6b" alt="Licença LGPL-3.0">
 </p>
 
 Um RPG medieval com dragões para o servidor [moddedMC](https://github.com/devmogged/moddedMC-rust). Jure lealdade a um reino, faça comércio em Pedralva, pesque no lago real e ganhe a confiança de um dragão de tempestade.
 
-> **Em fase de testes.** A capital Pedralva já está no servidor. Os três reinos e os dragões novos passaram nos testes com jogadores automáticos e ainda vão entrar.
+> **O servidor está aberto.** A capital, os três reinos e os dragões novos já estão no ar. É a primeira versão, então ainda pode haver erros.
 
 ## O reino de Pedralva
 
@@ -50,7 +50,7 @@ Uma ilha de 293 × 299 blocos com castelo, vila, montanha do dragão, plantaçõ
 
 ### [⬇ Baixar o instalador para Windows](https://github.com/Gabrieldasilvassd/dragoes-em-rust/releases/latest/download/Instalar-Eldravar.exe)
 
-É preciso ter o Minecraft Java original. O botão Jogar prepara os mods e entra direto no servidor, que está em fase de testes. O Windows pode avisar que o programa é desconhecido, porque ele não tem assinatura paga.
+É preciso ter o Minecraft Java original. O botão Jogar prepara os mods e entra direto no servidor. O Windows pode avisar que o programa é desconhecido, porque ele não tem assinatura paga.
 
 Um instalador para Windows que deixa tudo pronto: baixa cada mod do site oficial, confere se o arquivo chegou certo, cria o perfil e abre o launcher oficial do Minecraft, que já entra no servidor. Quando sai uma versão nova, ele se atualiza sozinho. A senha da conta nunca passa por ele, e é preciso ter o Minecraft Java original.
 
@@ -97,6 +97,8 @@ O **Peixe-Dragão** é o mais raro do lago e vale 60 coroas.
 
 ## Dragões
 
+<p align="center"><img src="docs/dragoes.jpg" alt="Dragões de fogo, gelo e raio dentro do Minecraft"></p>
+
 Além do Trovaal, há dragões de fogo, gelo e raio em 12 cores.
 
 | Cuidado | Como funciona |
@@ -129,14 +131,17 @@ Além do Trovaal, há dragões de fogo, gelo e raio em 12 cores.
 - [x] Lojas, moeda, pesca e reinos
 - [x] Reino completo com lugares interativos
 - [x] Banco, mercado, terrenos, clãs, casas, kits, missões e VIP
-- [ ] Conferir o visual dentro do Minecraft
+- [x] Conferir o visual dentro do Minecraft
 - [ ] Trovaal aparecendo sozinho no mundo
 - [ ] Punições, cópias automáticas e eventos com hora marcada
 - [ ] Chefes
 - [x] Cidades e castelos dos três reinos
 - [x] Ovos, filhotes, casais, armas e armaduras de dragão
 - [x] Dragões de fogo, gelo e raio
-- [ ] Colocar os reinos e os dragões novos no servidor
+- [x] Colocar os reinos e os dragões novos no servidor
+- [ ] História em capítulos, opcional
+- [ ] Objetivos e níveis para guildas
+- [ ] Combate aéreo e casa do dragão
 - [ ] Disputa entre os reinos
 
 ## Compilar

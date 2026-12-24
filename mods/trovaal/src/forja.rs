@@ -102,7 +102,7 @@ pub fn registrar(reg: &mut Registry<'_>, itens: Items, defaults: ItemDefaults) -
                             atributo(&id("dom"), bonus, valor, conta, lugar),
                         ]),
                     ),
-                    ("minecraft:equippable", mapa([("slot", texto(lugar)), ("equip_sound", texto("minecraft:item.armor.equip_netherite")), ("asset_id", texto(&format!("iceandfire:aco_{tipo}")))])),
+                    ("minecraft:equippable", mapa([("slot", texto(lugar)), ("equip_sound", texto("minecraft:item.armor.equip_netherite")), ("asset_id", texto(&format!("trovaal:aco_{tipo}")))])),
                 ],
             )?;
         }
