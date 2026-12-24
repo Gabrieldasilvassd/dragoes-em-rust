@@ -17,6 +17,6 @@ v = pega('https://meta.fabricmc.net/v2/versions/loader/26.3/0.20.1/profile/json'
 (B / 'versao.json').write_text(json.dumps(v), encoding='utf-8')
 assert Image.open(A / 'fundo.jpg').size == (1000, 580)
 Image.open(A / 'icone.png').resize((256, 256), 0).save(B / 'icone.ico', sizes=[(16, 16), (32, 32), (48, 48), (256, 256)])
-R = {'companion.jar': B / 'companion.jar', 'versao.json': B / 'versao.json', 'fundo.jpg': A / 'fundo.jpg', **{f'card-{n}.jpg': A / f'card-{n}.jpg' for n in ('reino', 'arena', 'porto')}, 'pacote.txt': A / 'pacote.txt', 'endereco.txt': A / 'endereco.txt'}
+R = {'companion.jar': B / 'companion.jar', 'versao.json': B / 'versao.json', 'fundo.jpg': A / 'fundo.jpg', **{f'card-{n}.jpg': A / f'card-{n}.jpg' for n in ('reino', 'arena', 'porto')}, 'pacote.txt': A / 'pacote.txt', 'novidades.txt': A / 'novidades.txt', 'endereco.txt': A / 'endereco.txt'}
 subprocess.run([r'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe', '/nologo', '/codepage:65001', '/target:winexe', '/optimize', '/platform:anycpu', f'/win32icon:{B / "icone.ico"}', f'/out:{A / "Instalar-Eldravar.exe"}', '/r:System.Web.Extensions.dll', '/r:Microsoft.CSharp.dll', '/r:System.IO.Compression.dll', '/r:System.IO.Compression.FileSystem.dll', '/r:System.Core.dll', *[f'/resource:{p},{n}' for n, p in R.items()], str(A / 'Launcher.cs')], check=True)
 print('Instalar-Eldravar.exe', (A / 'Instalar-Eldravar.exe').stat().st_size, 'bytes', len(L) - 1, 'itens')

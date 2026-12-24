@@ -1,4 +1,4 @@
-kill @e[tag=eld_texto]
+kill @e[tag=eld_texto,distance=..260]
 kill @e[type=minecraft:marker,tag=eld_botao]
 ponto limpar
 terreno proteger 10
@@ -58,8 +58,8 @@ execute positioned ~-88 ~35 ~30 rotated 180 0 run marcarwarp ninho
 execute positioned ~66 ~-9 ~119 rotated 0 0 run marcarwarp mago
 function eldravar:npcs
 setworldspawn ~ ~-9 ~104
-forceload remove ~-150 ~-100 ~12 ~62
-forceload remove ~-150 ~63 ~12 ~225
-forceload remove ~13 ~-100 ~175 ~62
-forceload remove ~13 ~63 ~175 ~225
 tellraw @a {"text":"O reino de Eldravar está de pé! Use /spawn para chegar.","color":"gold"}
+forceload remove ~-146 ~-96 ~14 ~64
+forceload remove ~-146 ~65 ~14 ~224
+forceload remove ~15 ~-96 ~174 ~64
+forceload remove ~15 ~65 ~174 ~224

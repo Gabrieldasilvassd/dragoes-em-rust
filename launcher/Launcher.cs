@@ -20,13 +20,13 @@ using System.Web.Script.Serialization;
 using System.Windows.Forms;
 using Microsoft.Win32;
 [assembly: AssemblyTitle("Eldravar - Reinos de Dragões")]
-[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.1.0.0")]
 
 class Item { public string Caminho, Sha, Url; public long Tamanho; }
 class Aviso : Exception { public Aviso(string m) : base(m) { } }
 
 static class Pacote {
-    const string Lista = "https://raw.githubusercontent.com/Gabrieldasilvassd/dragoes-em-rust/main/launcher/pacote.txt";
+    const string Raiz = "https://raw.githubusercontent.com/Gabrieldasilvassd/dragoes-em-rust/main/launcher/", Lista = Raiz + "pacote.txt";
     public const string Versao = "Eldravar-26.3";
     public static string Pasta(string mc, string n) { var d = Path.Combine(mc, "eldravar", n); Directory.CreateDirectory(d); return d; }
     public static byte[] Recurso(string n) { using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream(n)) using (var m = new MemoryStream()) { s.CopyTo(m); return m.ToArray(); } }
@@ -49,7 +49,7 @@ static class Pacote {
         if (r.Count == 0) throw new InvalidDataException("lista vazia"); return r;
     }
     static HttpWebRequest Pedido(string u) { var q = (HttpWebRequest)WebRequest.Create(u); q.UserAgent = "EldravarLauncher/1.0"; q.Timeout = 15000; q.ReadWriteTimeout = 30000; return q; }
-    static string Remota() { using (var r = Pedido(Lista).GetResponse()) using (var s = new StreamReader(r.GetResponseStream(), Encoding.UTF8)) return s.ReadToEnd(); }
+    static string Remota(string u = Lista) { using (var r = Pedido(u).GetResponse()) using (var s = new StreamReader(r.GetResponseStream(), Encoding.UTF8)) return s.ReadToEnd(); }
     // Linha "#launcher|versão|sha512|bytes|endereço": devolve o item só quando é mais novo que este programa.
     public static Item Novo(string t, Version minha) {
         var l = t.Split('\n').Select(x => x.Trim()).FirstOrDefault(x => x.StartsWith("#launcher|")); if (l == null) return null;
@@ -72,6 +72,13 @@ static class Pacote {
             while ((n = s.Read(b, 0, b.Length)) > 0) { f.Write(b, 0, n); g += n; if (g > i.Tamanho) throw new IOException("arquivo maior que o esperado"); anda(g); }
         }
     }
+    // Aba Atualizações. Linhas "~|feitas/total|título|texto" (em andamento), "-||título|texto" (a seguir) e "+|data|título|texto" (pronto).
+    public static List<string[]> LerNovidades(string t) {
+        var r = t.Split('\n').Select(l => l.Trim().Split('|')).Where(c => c.Length == 4 && (c[0] == "~" || c[0] == "-" || c[0] == "+") && c[2] != "").Take(60).ToList();
+        if (r.Count == 0) throw new InvalidDataException("sem novidades"); return r;
+    }
+    public static double Andamento(string c) { var p = c.Split('/'); double a, b; return p.Length == 2 && double.TryParse(p[0], out a) && double.TryParse(p[1], out b) && b > 0 ? Math.Max(0, Math.Min(1, a / b)) : 0; }
+    public static List<string[]> Novidades(bool rede) { if (rede) try { return LerNovidades(Remota(Raiz + "novidades.txt")); } catch (Exception) { } return LerNovidades(Texto("novidades.txt")); }
     static List<Item> Itens() {
         try { return Ler(Remota()); }
         catch (Exception) { return Ler(Texto("pacote.txt")); } // sem lista nova: usa a que veio no programa
@@ -206,19 +213,19 @@ class Janela : Form {
     readonly Font grande = F("Segoe UI Semibold", 25), titulo = F("Segoe UI Semibold", 17), forte = F("Segoe UI Semibold", 14), normal = F("Segoe UI", 13), miudo = F("Segoe UI", 12), icone = F("Segoe MDL2 Assets", 17), pequeno = F("Segoe MDL2 Assets", 11);
     static readonly string[,] Pastas = { { "Mods", "mods", "Coisas a mais no seu jogo" }, { "Texturas", "resourcepacks", "Muda a aparência dos blocos" }, { "Shaders", "shaderpacks", "Luz, sombra e água" }, { "Meus prints", "screenshots", "As fotos que você tirou no jogo" } };
     static readonly string[,] Cards = { { "O reino", "Castelo, vila, porto e\ntorre para explorar." }, { "A arena", "Desafios para lutar\nsozinho ou em grupo." }, { "Shader leve", "Luz e água bonitas.\nClique para instalar." } };
-    static readonly string[] Dicas = { "Início", "Shaders", "Mods e pastas" };
+    static readonly string[] Dicas = { "Início", "Shaders", "Mods e pastas", "Atualizações" };
     const int Jogo = 10, Fechar = 11, Mini = 12, Sh = 20, Pa = 30, Card = 42;
-    static readonly int[] Todos = { 0, 1, 2, Jogo, Fechar, Mini, Sh, Sh + 1, Pa, Pa + 1, Pa + 2, Pa + 3, Card };
+    static readonly int[] Todos = { 0, 1, 2, 3, Jogo, Fechar, Mini, Sh, Sh + 1, Pa, Pa + 1, Pa + 2, Pa + 3, Card };
     static readonly Rectangle caixa = new Rectangle(738, 386, 238, 170), painel = new Rectangle(92, 64, 620, 492), novidades = new Rectangle(92, 346, 620, 210);
-    readonly string mc; readonly bool instala; readonly float k; int pagina, sobre = -1; bool ocupado; double parte; string texto = "É preciso ter o Minecraft Java original.", servidor = "Vendo o servidor...", shader = ""; Color luz = Color.Gray; bool[] tem = new bool[2];
+    readonly string mc; readonly bool instala; readonly float k; int pagina, sobre = -1; bool ocupado; double parte; string texto = "É preciso ter o Minecraft Java original.", servidor = "Vendo o servidor...", shader = ""; Color luz = Color.Gray; bool[] tem = new bool[2]; List<string[]> novas = Pacote.Novidades(false); int rolar;
 
     static Rectangle R(int i) {
-        if (i < 3) return new Rectangle(24, 72 + i * 48, 40, 40);
+        if (i < 4) return new Rectangle(24, 72 + i * 48, 40, 40);
         if (i == Jogo) return new Rectangle(750, 500, 214, 44); if (i == Fechar) return new Rectangle(954, 8, 36, 28); if (i == Mini) return new Rectangle(914, 8, 36, 28);
         if (i < Pa) return new Rectangle(576, 146 + (i - Sh) * 92, 112, 36); if (i < Pa + 4) return new Rectangle(576, 146 + (i - Pa) * 74, 112, 34);
         return new Rectangle(novidades.X + 16 + (i - 40) * 199, novidades.Y + 44, 190, 150);
     }
-    bool Ativo(int i) { return i == Jogo || i == Fechar || i == Mini || !instala && (i < 3 || i >= Sh && i < Pa && pagina == 1 || i >= Pa && i < Card && pagina == 2 || i == Card && pagina == 0); }
+    bool Ativo(int i) { return i == Jogo || i == Fechar || i == Mini || !instala && (i < 4 || i >= Sh && i < Pa && pagina == 1 || i >= Pa && i < Card && pagina == 2 || i == Card && pagina == 0); }
     int Qual(Point p) { p = new Point((int)(p.X / k), (int)(p.Y / k)); foreach (var i in Todos) if (Ativo(i) && R(i).Contains(p)) return i; return -1; }
 
     public Janela(string pasta, bool instalar) {
@@ -229,6 +236,7 @@ class Janela : Form {
         var borrado = new Bitmap(1000, 580); using (var g = Graphics.FromImage(borrado)) using (var a = new ImageAttributes()) { a.SetWrapMode(WrapMode.TileFlipXY); g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.PixelOffsetMode = PixelOffsetMode.Half; g.DrawImage(menor, new Rectangle(0, 0, 1000, 580), 0, 0, 50, 29, GraphicsUnit.Pixel, a); } vidro = new TextureBrush(borrado);
         try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { } if (!instala) Ver();
         Shown += (s, e) => ThreadPool.QueueUserWorkItem(_ => { bool ok = Pacote.NoAr(); Na(() => { servidor = ok ? "Servidor no ar" : "Servidor fora do ar"; luz = ok ? Verde : Vermelho; }); });
+        if (!instala) Shown += (s, e) => ThreadPool.QueueUserWorkItem(_ => { var n = Pacote.Novidades(true); Na(() => novas = n); });
         if (!instala) Shown += (s, e) => { // versão nova: baixa, abre o instalador novo e sai
             ocupado = true; texto = "Procurando atualizações..."; ThreadPool.QueueUserWorkItem(_ => { var n = Pacote.BaixarNovo((t, p) => Na(() => { texto = t; parte = p; })); Na(() => { ocupado = false; if (n != null) { Process.Start(n, "--atualizar"); Close(); return; } parte = 0; texto = "Tudo em dia."; }); });
         };
@@ -241,7 +249,7 @@ class Janela : Form {
     void Ver() { shader = Pacote.ShaderAtual(mc); tem = new[] { Pacote.TemShader(mc, 0), Pacote.TemShader(mc, 1) }; Invalidate(); }
     void Clicar(int i) {
         if (i == Jogo) Jogar(); else if (i == Fechar) Close(); else if (i == Mini) WindowState = FormWindowState.Minimized;
-        else if (i >= 0 && i < 3) { pagina = i; Ver(); } else if (i == Card) { pagina = 1; Ver(); }
+        else if (i >= 0 && i < 4) { pagina = i; Ver(); } else if (i == Card) { pagina = 1; Ver(); }
         else if (i >= Pa) { try { Process.Start("explorer.exe", "\"" + Pacote.Pasta(mc, Pastas[i - Pa, 1]) + "\""); } catch (Exception e) { Erro(e.Message); } }
         else if (i >= Sh) Shader(i - Sh);
     }
@@ -253,11 +261,25 @@ class Janela : Form {
         });
     }
     void Soltar(string[] arqs) { var erros = new List<string>(); foreach (var a in arqs) try { texto = Pacote.Guardar(mc, a); } catch (Exception e) { erros.Add(e.Message); } Ver(); if (erros.Count > 0) Erro(string.Join("\n", erros)); }
-    protected override void OnKeyDown(KeyEventArgs e) { if (e.KeyCode == Keys.Enter) Jogar(); else if (e.KeyCode == Keys.Escape) { if (pagina > 0) Clicar(0); else Close(); } else if (!instala && e.KeyCode == Keys.Tab) Clicar((pagina + 1) % 3); }
+    protected override void OnKeyDown(KeyEventArgs e) { if (e.KeyCode == Keys.Enter) Jogar(); else if (e.KeyCode == Keys.Escape) { if (pagina > 0) Clicar(0); else Close(); } else if (!instala && e.KeyCode == Keys.Tab) Clicar((pagina + 1) % 4); }
     protected override bool ProcessDialogKey(Keys t) { if (t == Keys.Tab) { OnKeyDown(new KeyEventArgs(t)); return true; } return base.ProcessDialogKey(t); }
     protected override void OnMouseMove(MouseEventArgs e) { int q = Qual(e.Location); Cursor = q >= 0 ? Cursors.Hand : Cursors.Default; if (q != sobre) { sobre = q; Invalidate(); } }
     protected override void OnMouseLeave(EventArgs e) { sobre = -1; Invalidate(); }
     protected override void OnMouseUp(MouseEventArgs e) { if (e.Button == MouseButtons.Left) Clicar(Qual(e.Location)); }
+    protected override void OnMouseWheel(MouseEventArgs e) { if (pagina == 3) { rolar = Math.Max(0, Math.Min(novas.Count - 1, rolar - Math.Sign(e.Delta))); Invalidate(); } }
+    // Uma linha por novidade; a roda do mouse anda na lista.
+    void Atualizacoes(Graphics g) {
+        Vidro(g, painel); T(g, Dicas[3], grande, Branco, painel.X + 24, painel.Y + 18); int y = painel.Y + 62, x = painel.X + 24, i = rolar; string grupo = null;
+        using (var s = new StringFormat(StringFormat.GenericTypographic) { Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap }) using (var cinza = new SolidBrush(Cinza)) for (; i < novas.Count; i++) {
+            var n = novas[i]; bool faz = n[0] == "~"; int alto = faz ? 66 : 48; if (y + alto + (n[0] != grupo ? 24 : 0) > painel.Bottom - 34) break;
+            if (n[0] != grupo) { grupo = n[0]; T(g, faz ? "Fazendo agora" : grupo == "-" ? "A seguir" : "Pronto", forte, Color.FromArgb(246, 212, 146), x, y + 2); y += 24; }
+            Cheio(g, new Rectangle(painel.X + 14, y, painel.Width - 28, alto - 6), 10, Color.FromArgb(20, 255, 255, 255)); T(g, n[2], forte, Branco, x + 4, y + 4); g.DrawString(n[3], miudo, cinza, new RectangleF(x + 4, y + 23, painel.Width - 60, 17), s);
+            var q = new Rectangle(painel.Right - 164, y + 5, 134, 16); using (var d = new StringFormat(StringFormat.GenericTypographic) { Alignment = StringAlignment.Far }) g.DrawString(faz ? n[1].Replace("/", " de ") + " etapas" : n[1], miudo, cinza, q, d);
+            if (faz) { var b = new RectangleF(x + 4, y + 47, painel.Width - 56, 5); Cheio(g, b, 2.5f, Color.FromArgb(40, 255, 255, 255)); float w = (float)(b.Width * Pacote.Andamento(n[1])); if (w > 5) Cheio(g, new RectangleF(b.X, b.Y, w, 5), 2.5f, Claro); }
+            y += alto;
+        }
+        if (i < novas.Count || rolar > 0) T(g, "Use a roda do mouse para ver mais.", miudo, Cinza, x, painel.Bottom - 26);
+    }
     protected override void WndProc(ref Message m) { // arrastar pela parte de cima
         base.WndProc(ref m); if (m.Msg == 0x84) { long l = m.LParam.ToInt64(); var p = PointToClient(new Point((short)(l & 0xffff), (short)((l >> 16) & 0xffff))); if (p.Y < 44 * k && Qual(p) < 0) m.Result = (IntPtr)2; }
     }
@@ -291,7 +313,7 @@ class Janela : Form {
         T(g, "Eldravar", forte, Branco, 24, 14); T(g, "Reinos de Dragões", normal, Cinza, 92, 15);
         foreach (var i in new[] { Mini, Fechar }) { if (sobre == i) Cheio(g, R(i), 7, i == Fechar ? Color.FromArgb(200, 196, 52, 60) : Color.FromArgb(50, 255, 255, 255)); Meio(g, i == Mini ? "\uE921" : "\uE8BB", pequeno, Branco, R(i)); }
         if (!instala) {
-            Vidro(g, new Rectangle(16, 64, 56, 152)); for (int i = 0; i < 3; i++) { if (pagina == i || sobre == i) Cheio(g, R(i), 10, Color.FromArgb(pagina == i ? 54 : 26, 255, 255, 255)); Meio(g, i == 0 ? "\uE80F" : i == 1 ? "\uE706" : "\uE8B7", icone, pagina == i ? Color.White : Cinza, R(i)); }
+            Vidro(g, new Rectangle(16, 64, 56, 200)); for (int i = 0; i < 4; i++) { if (pagina == i || sobre == i) Cheio(g, R(i), 10, Color.FromArgb(pagina == i ? 54 : 26, 255, 255, 255)); Meio(g, i == 0 ? "\uE80F" : i == 1 ? "\uE706" : i == 2 ? "\uE8B7" : "\uE81C", icone, pagina == i ? Color.White : Cinza, R(i)); }
         }
         if (pagina == 0) {
             Vidro(g, novidades); T(g, "Em Eldravar", titulo, Branco, novidades.X + 18, novidades.Y + 12);
@@ -299,7 +321,8 @@ class Janela : Form {
                 var r = R(40 + i); using (var p = Forma(r, 10)) { var s = g.Save(); g.SetClip(p, CombineMode.Intersect); g.DrawImage(fotos[i], r.X, r.Y, 190, 95); using (var b = new SolidBrush(Color.FromArgb(235, 19, 20, 28))) g.FillRectangle(b, r.X, r.Y + 84, 190, 66); g.Restore(s); using (var c = new Pen(Color.FromArgb(sobre == 40 + i ? 130 : 32, 255, 255, 255))) g.DrawPath(c, p); }
                 T(g, Cards[i, 0], forte, Branco, r.X + 12, r.Y + 90); T(g, i == 2 && instala ? "Luz e água bonitas,\nliga pelo launcher." : Cards[i, 1], miudo, Cinza, r.X + 12, r.Y + 111);
             }
-        } else {
+        } else if (pagina == 3) Atualizacoes(g);
+        else {
             Vidro(g, painel); T(g, Dicas[pagina], grande, Branco, painel.X + 24, painel.Y + 18);
             for (int i = 0; i < (pagina == 1 ? 2 : 4); i++) {
                 var r = R(pagina == 1 ? Sh + i : Pa + i); int a = pagina == 1 ? 76 : 62, y = r.Y + r.Height / 2 - a / 2; Cheio(g, new Rectangle(painel.X + 14, y, painel.Width - 28, a), 11, Color.FromArgb(20, 255, 255, 255));
@@ -326,6 +349,7 @@ static class Programa {
         if (a.Length == 2 && a[0] == "--instalar") { // teste sem janela, em outra pasta
             Directory.CreateDirectory(a[1]); var log = Path.Combine(a[1], "teste.log");
             try { foreach (var ruim in new[] { "mods/../x.jar|" + new string('a', 128) + "|1|interno", "mods/x.jar|" + new string('a', 128) + "|1|http://cdn.modrinth.com/x", "mods/x.jar|" + new string('a', 128) + "|1|https://evil.com/x", "x.exe|" + new string('a', 128) + "|1|interno" }) { bool passou = true; try { Pacote.Ler(ruim); } catch (InvalidDataException) { passou = false; } if (passou) throw new Exception("lista perigosa aceita: " + ruim); }
+                if (Pacote.LerNovidades("lixo\n~|3/4|A|b\n+|hoje|C|d\n?|x|y|z").Count != 2 || Pacote.Andamento("3/4") != 0.75 || Pacote.Andamento("9/0") != 0 || Pacote.Andamento("9/3") != 1 || Pacote.Novidades(false).Count == 0) throw new Exception("novidades lidas errado");
                 Pacote.Instalar(a[1], (t, p) => { }); Pacote.Perfil(a[1]);
                 var ini = Path.Combine(Pacote.Pasta(a[1], "config"), "iris.properties"); File.WriteAllText(ini, "maxShadowRenderDistance=8\nenableShaders=false\nshaderPack=\n"); if (Pacote.TemShader(a[1], 0) || Pacote.ShaderAtual(a[1]) != "") throw new Exception("shader entrou sem pedir");
                 Pacote.LigarShader(a[1], 0, (t, p) => { }); if (!Pacote.TemShader(a[1], 0) || Pacote.ShaderAtual(a[1]) != "MakeUp" || !File.ReadAllText(ini).Contains("maxShadowRenderDistance=8")) throw new Exception("shader não ligou");
@@ -335,7 +359,7 @@ static class Programa {
                 File.WriteAllText(log, "OK"); return 0; } catch (Exception e) { File.WriteAllText(log, e.ToString()); return 1; }
         }
         SetProcessDPIAware(); Application.EnableVisualStyles();
-        if (a.Length == 3 && a[0] == "--foto") { using (var j = new Janela(mc, a[2] == "instalar")) using (var b = new Bitmap(j.ClientSize.Width, j.ClientSize.Height)) { j.CreateControl(); j.Exemplo(a[2] == "shaders" ? 1 : a[2] == "pastas" ? 2 : 0); j.DrawToBitmap(b, new Rectangle(Point.Empty, b.Size)); b.Save(a[1]); } return 0; }
+        if (a.Length == 3 && a[0] == "--foto") { using (var j = new Janela(mc, a[2] == "instalar")) using (var b = new Bitmap(j.ClientSize.Width, j.ClientSize.Height)) { j.CreateControl(); j.Exemplo(a[2] == "shaders" ? 1 : a[2] == "pastas" ? 2 : a[2] == "atualizacoes" ? 3 : 0); j.DrawToBitmap(b, new Rectangle(Point.Empty, b.Size)); b.Save(a[1]); } return 0; }
         if (a.Contains("--desinstalar")) { Instalador.Desinstalar(mc); return 0; }
         if (a.Contains("--atualizar")) { try { Process.Start(Instalador.Instalar(Application.ExecutablePath, false)); return 0; } catch (Exception e) { MessageBox.Show("Não consegui atualizar: " + e.Message, "Eldravar"); return 1; } }
         bool novo; using (new Mutex(true, Instalador.Instalado ? "EldravarLauncher" : "EldravarInstalador", out novo)) { if (novo) Application.Run(new Janela(mc, !Instalador.Instalado)); } return 0;

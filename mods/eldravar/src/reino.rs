@@ -18,12 +18,13 @@ use moddedmc_api::{
     entities::{self, DimensionTravel, Entities, Entity},
     interaction::{
         self, ExplosionBlocks, Interaction, InteractionExtension, PlayerBlockAction, PlayerBlockPermission,
-        PlayerMeleeAction, PlayerMeleeDecision, PlayerMeleeKind, PreUseRay,
+        PlayerMeleeAction, PlayerMeleeDecision, PlayerMeleeKind, PreUseRay, UseMob, UseResult,
     },
     lifecycle::{self, Lifecycle},
     mobs::{self, Mobs},
     player_transactions::{self, ArchiveEdit, ArchiveTransfers, DurableOverflowGive, SlotEdit},
     saved_data::{self, Key, SavedData},
+    stacks::{self, Displays, ItemDisplay},
 };
 use serde::{Deserialize, Serialize};
 
@@ -69,10 +70,40 @@ const MISSOES: [(&str, i32, u64); 12] = [
     ("minecraft:rotten_flesh", 24, 6), ("minecraft:diamond", 2, 35), ("minecraft:string", 16, 6), ("minecraft:salmon", 8, 8),
 ];
 const RELIQUIAS: usize = 8;
-const LIVROS: [(&str, &str); 3] = [
+const LIVROS: [(&str, &str); 6] = [
     ("A Fundação", "Quando a tempestade partiu o continente, três casas dividiram a última ilha firme. Pedralva foi erguida no alto para que nenhuma delas governasse sozinha."),
     ("Os Trovaal", "Azuis como o temporal, de quatro asas e chifres longos. Não obedecem a correntes: aceitam bagas luminosas de quem sobe a montanha sem medo."),
     ("As Oito Relíquias", "Oito vasos guardam as cinzas dos fundadores: um no ninho, um na torre roxa, um no navio, um ao pé do farol, um na arena, um no moinho e dois no castelo. Quem tocar todos será honrado."),
+    ("Crônicas de Norvendal", "No norte gelado, o primeiro rei dormiu sete invernos ao lado de um dragão de gelo. Quando acordou, o castelo já estava de pé e o dragão guardava a porta."),
+    ("Crônicas de Solmar", "Solmar nasceu de um poço no deserto. A rainha ofereceu a primeira água a um dragão ferido, e ele acendeu os fornos que ergueram as cúpulas."),
+    ("Crônicas de Brasmonte", "A rocha negra de Brasmonte ainda é morna. Dizem que um dragão antigo dorme sob o trono e que as forjas usam o fôlego dele."),
+];
+/// Papel do morador e o que ele diz; a frase muda com o tempo.
+const FALAS: &[(&str, &[&str])] = &[
+    ("rei", &["Bem-vindo à minha corte. Sente-se, coma e conte de onde vem.", "Um reino se mede pelos dragões que confiam nele.", "O tesoureiro separa coroas todo dia para quem nos visita. Procure na masmorra, atrás das celas."]),
+    ("conselheiro", &["Fale baixo, o conselho está reunido.", "Quem quer fundar um clã deve usar a mesa do conselho, no primeiro andar."]),
+    ("guarda", &["Circulando, viajante. Armas na bainha dentro dos muros.", "As escadas do pátio levam ao alto da muralha. A vista vale a subida.", "Tudo calmo no meu turno."]),
+    ("sabio", &["Dragão com fome não obedece. Alimente antes de montar.", "Encoste no púlpito e leia as crônicas do reino.", "Uma dragoa e um dragão bem cuidados botam um ovo. Deixe perto do fogo."]),
+    ("sacerdote", &["Toque o altar e receba a bênção deste reino.", "Cada reino guarda uma bênção diferente. Visite os três."]),
+    ("tratador", &["Escova e carinho valem tanto quanto comida.", "Um dragão feliz cresce mais depressa.", "Cuidado com a cauda!"]),
+    ("treinador", &["Mire no centro do alvo e solte devagar.", "Aço de dragão corta melhor que diamante. Precisa de sangue do dragão certo."]),
+    ("criado", &["A cama está arrumada, pode descansar.", "O rei ronca mais alto que um dragão."]),
+    ("guardiao", &["Esses ovos são relíquias. Olhe com os olhos.", "Quer um ovo de verdade? A chocadeira fica perto do portão oeste."]),
+    ("carcereiro", &["As celas estão vazias. Por enquanto.", "O tesouro fica no fim do corredor. Uma parte por dia, sem empurrar."]),
+    ("jardineiro", &["Pise só no caminho, por favor.", "O coreto é o melhor lugar para ver o pôr do sol."]),
+    ("bardo", &["Toque os blocos musicais e me acompanhe!", "Conheço uma canção sobre um dragão que tinha medo de galinha."]),
+    ("fregues", &["O ensopado daqui levanta defunto.", "Sente aí, a próxima rodada é sua."]),
+    ("aprendiz", &["O mestre diz que só erro o dedo, nunca o ferro.", "Osso de dragão não derrete em forja comum."]),
+    ("fiel", &["Os dragões ouvem quem pede com calma."]),
+    ("mestre", &["Há três missões novas por dia no quadro.", "Aventureiro bom é o que volta."]),
+    ("aventureiro", &["Achei um tesouro no meio do labirinto. Duvido você achar.", "Já visitou Pedralva? A arena de lá não perdoa."]),
+    ("criadora", &["Ovo gosta de calor. Uma fogueira por perto ajuda.", "Filhote come pouco, mas come sempre."]),
+    ("banhista", &["A água está uma maravilha. Toque o vaso e relaxe."]),
+    ("professora", &["Silêncio, turma! Quem sabe quantas asas tem um Trovaal?", "Leia a lição do dia no púlpito."]),
+    ("aluno", &["Quatro! São quatro asas!"]),
+    ("aluna", &["Quando eu crescer, vou voar num dragão de gelo."]),
+    ("crianca", &["Aposto que chego antes de você no centro do labirinto!", "Meu ovo de dragão vai chocar amanhã. Eu acho.", "Joga xadrez gigante comigo?"]),
+    ("morador", &["Bom dia, viajante!", "A feira da praça compra quase tudo.", "Jogue uma coroa na fonte. Às vezes ela devolve.", "Pode sentar, a casa é de todos.", "Dizem que a guilda paga bem.", "Hoje vi um dragão passar por cima do castelo."]),
 ];
 fn missoes_de(dia: u64) -> [usize; 3] {
     let n = MISSOES.len();
@@ -194,6 +225,7 @@ struct Api {
     saved: SavedData,
     trocas: ArchiveTransfers,
     dar: DurableOverflowGive,
+    apoios: Displays,
 }
 static API: OnceLock<Api> = OnceLock::new();
 static CHAVE: OnceLock<Key> = OnceLock::new();
@@ -313,7 +345,7 @@ fn tirar(slots: &[Vec<u8>], item: &str, quero: u64) -> Result<(Vec<(u32, Vec<u8>
 
 pub fn start() -> Result<(), InterfaceUnavailable> {
     let interaction = interaction::require()?;
-    for e in [InteractionExtension::GlobalBlockPermission, InteractionExtension::PreUseRay, InteractionExtension::ExplosionBlocks, InteractionExtension::PlayerMeleeAdmission] {
+    for e in [InteractionExtension::GlobalBlockPermission, InteractionExtension::PreUseRay, InteractionExtension::ExplosionBlocks, InteractionExtension::PlayerMeleeAdmission, InteractionExtension::PreLivingUse] {
         interaction.require_extension(e)?;
     }
     let content = content::require()?;
@@ -332,6 +364,7 @@ pub fn start() -> Result<(), InterfaceUnavailable> {
         saved: saved_data::require()?,
         trocas: player_transactions::require_archive_transfers()?,
         dar: player_transactions::require_durable_overflow_give()?,
+        apoios: stacks::require_displays()?,
     });
     Ok(())
 }
@@ -386,6 +419,7 @@ pub fn register(reg: &mut Registry<'_>) -> Result<(), RegistrationError> {
     api.commands.add_tree(reg, "registro", "Últimas mudanças de blocos por perto", 2, Some(REGISTRO_TAG), &[])?;
     api.interaction.on_global_block_permission(reg, bloco)?;
     api.interaction.on_pre_use_ray(reg, usar)?;
+    api.interaction.on_pre_use_living(reg, conversar)?;
     api.interaction.on_explosion_blocks(reg, explosao)?;
     api.interaction.on_player_melee_action(reg, golpe)?;
     api.vida.on_player_join(reg, |world, player, uuid| {
@@ -516,8 +550,9 @@ fn executar(world: World<'_>, quem: Option<&Quem<'_>>, origem: Option<([f64; 3],
             });
         }
         ("ponto", "limpar") => {
+            // Só os do reino em volta: os outros reinos têm os seus.
             return mudar(world, |d| {
-                d.pontos.clear();
+                d.pontos.retain(|k, _| !ponto_perto(k, dim, bx, bz));
                 Ok("Pontos apagados.".into())
             });
         }
@@ -649,7 +684,7 @@ fn executar(world: World<'_>, quem: Option<&Quem<'_>>, origem: Option<([f64; 3],
         }),
         ("banco", _) => {
             let n = ver(world, |d| d.contas.get(eu).map_or(0, |c| c.coroas))?;
-            mostrar(q, "Banco de Pedralva", format!("Saldo: {n} coroas"), &[("Guardar tudo", "depositar"), ("Sacar 1", "sacar/1"), ("Sacar 10", "sacar/10"), ("Sacar 64", "sacar/64")].map(|(a, b)| (a.into(), b.into())))
+            mostrar(q, "Banco Real", format!("Saldo: {n} coroas"), &[("Guardar tudo", "depositar"), ("Sacar 1", "sacar/1"), ("Sacar 10", "sacar/10"), ("Sacar 64", "sacar/64")].map(|(a, b)| (a.into(), b.into())))
         }
         ("missao", "entregar") => {
             let n = usize::try_from(numero(args, 2)?).unwrap_or(0) - 1;
@@ -711,11 +746,108 @@ fn executar(world: World<'_>, quem: Option<&Quem<'_>>, origem: Option<([f64; 3],
             let (titulo, texto) = n.parse::<usize>().ok().and_then(|n| LIVROS.get(n.wrapping_sub(1))).ok_or("Livro em branco.")?;
             mostrar(q, titulo, (*texto).into(), &[("Menu do reino".into(), "menu".into())])
         }
+        ("fala", papel) => {
+            let frases = FALAS.iter().find(|f| f.0 == papel).ok_or("Ninguém responde.")?.1;
+            let vez = usize::try_from(TIQUE.load(std::sync::atomic::Ordering::Relaxed) / 60).unwrap_or(0);
+            Ok(format!("§6{}:§r {}", palavra(args, 2)?, frases[vez % frases.len()]))
+        }
+        ("refeicao", _) => {
+            esperar(world, eu, "refeicao", 300, 0, "Você ainda está cheio")?;
+            q.corpo.add_effect("minecraft:saturation", 20, 0, false, false);
+            q.corpo.add_effect("minecraft:regeneration", 200, 0, false, true);
+            Ok("Você se serve à vontade. Que banquete!".into())
+        }
+        ("descanso", _) => {
+            esperar(world, eu, "descanso", 300, 0, "Você já está descansado")?;
+            q.corpo.add_effect("minecraft:regeneration", 400, 1, false, true);
+            q.corpo.add_effect("minecraft:haste", 6000, 0, false, true);
+            Ok("A água quente leva o cansaço embora.".into())
+        }
+        ("bencao", reino) => {
+            let (efeito, texto) = match reino {
+                "norvendal" => ("minecraft:resistance", "O gelo de Norvendal endurece sua pele."),
+                "solmar" => ("minecraft:speed", "O vento de Solmar empurra seus pés."),
+                "brasmonte" => ("minecraft:strength", "As brasas de Brasmonte aquecem seus braços."),
+                _ => return Err("Este altar está em silêncio.".into()),
+            };
+            esperar(world, eu, &format!("bencao-{reino}"), 1200, 0, "O altar ainda descansa")?;
+            q.corpo.add_effect(efeito, 12_000, 0, false, true);
+            Ok(format!("{texto} A bênção dura 10 minutos."))
+        }
+        ("tesouro", lugar) => {
+            let premio = if lugar.starts_with("labirinto") { 10 } else { 15 };
+            esperar(world, eu, &format!("tesouro-{lugar}"), DIA, premio, "Você já pegou sua parte daqui")?;
+            Ok(format!("Você achou {premio} coroas! Elas foram para o seu saldo. Volte amanhã."))
+        }
         ("cla", _) => cla(world, q, sub, args),
         ("terreno", _) => terreno(world, q, sub, args, &aqui),
         ("mercado", _) => mercado(world, q, api, sub, args),
         _ => Err("Comando desconhecido.".into()),
     }
+}
+
+/// Libera uma ação por vez a cada `segundos` e paga o prêmio na mesma gravação.
+fn esperar(world: World<'_>, id: &str, chave: &str, segundos: u64, premio: u64, cedo: &str) -> Result<(), String> {
+    mudar(world, |d| {
+        let livre = d.conta(id).kits.get(chave).copied().unwrap_or(0);
+        if livre > agora() {
+            return Err(format!("{cedo}. Volte em {} minutos.", (livre - agora()).div_ceil(60)));
+        }
+        d.conta(id).kits.insert(chave.into(), agora() + segundos);
+        d.creditar(id, premio)
+    })
+}
+
+fn ponto_perto(chave: &str, dim: &str, x: i32, z: i32) -> bool {
+    let mut p = chave.split('|');
+    let (d, px, pz) = (p.next(), p.next().and_then(|v| v.parse::<i32>().ok()), p.nth(1).and_then(|v| v.parse::<i32>().ok()));
+    d == Some(dim) && px.is_some_and(|v| v.abs_diff(x) <= 200) && pz.is_some_and(|v| v.abs_diff(z) <= 200)
+}
+
+/// Quem está sentado e o apoio invisível em que está.
+struct Assento {
+    id: [u8; 16],
+    dim: String,
+    apoio: i32,
+}
+static ASSENTOS: Mutex<Vec<Assento>> = Mutex::new(Vec::new());
+
+/// Mão vazia numa escada do servidor vira cadeira.
+fn sentar(c: &PreUseRay<'_>, p: Pos) -> Option<()> {
+    let api = API.get()?;
+    let dim = c.world.dimension_id()?;
+    let estado = nome_do_bloco(c.world, p)?;
+    if !estado.contains("_stairs[") || !estado.contains("half=bottom") || c.player.vehicle().is_some() {
+        return None;
+    }
+    if nome_do_bloco(c.world, Pos { y: p.y + 1, ..p }).is_none_or(|n| !n.starts_with("minecraft:air")) || !ver(c.world, |d| d.terrenos.get(&chunk(dim, p.x, p.z)).is_some_and(|t| t.dono.is_none())).ok()? {
+        return None;
+    }
+    let id = api.mobs.uuid(c.player)?;
+    let position = [f64::from(p.x) + 0.5, f64::from(p.y) + 0.5, f64::from(p.z) + 0.5];
+    let apoio = api.apoios.spawn_item(c.world, &item("minecraft:stone_button", 1).ok()?, &ItemDisplay { position, rotation: [0.0, 0.0, 0.0, 1.0], scale: 0.001, context: 0, interpolation: 0 })?;
+    if !c.player.start_riding(apoio, true) {
+        api.apoios.remove(c.world, apoio);
+        return None;
+    }
+    tranca(&ASSENTOS).push(Assento { id, dim: dim.into(), apoio });
+    Some(())
+}
+
+/// Clique com qualquer mão num morador do reino que não vende nada.
+fn conversar(c: &mut UseMob<'_>) -> UseResult {
+    let (Some(corpo), Some(dim)) = (c.player, c.world.dimension_id()) else { return UseResult::Pass };
+    let (Some(player), Some(p)) = (corpo.as_player(), c.mob.and_then(|m| m.view()).map(|v| v.position)) else { return UseResult::Pass };
+    #[allow(clippy::cast_possible_truncation)]
+    let k = format!("{dim}|{}|{}|{}", p[0].floor() as i32, p[1].floor() as i32, p[2].floor() as i32);
+    let Ok(Some(acao)) = ver(c.world, |d| d.pontos.get(&k).filter(|a| a.starts_with("fala-")).cloned()) else { return UseResult::Pass };
+    if c.main_hand && pode_clicar(player.name()) {
+        let args: Vec<&str> = acao.split('-').collect();
+        match agir(c.world, player, corpo, &args, None) {
+            Ok(t) | Err(t) => player.send_message(&t),
+        }
+    }
+    UseResult::Success
 }
 
 fn cla(world: World<'_>, q: &Quem<'_>, sub: &str, args: &[&str]) -> Res {
@@ -955,6 +1087,14 @@ fn viajar(q: &Quem<'_>, de: [f64; 3], para: Local) -> Res {
 fn tique(world: World<'_>, tick: u64, _: &[ContentEvent]) {
     TIQUE.store(tick, std::sync::atomic::Ordering::Relaxed);
     let Some(api) = API.get() else { return };
+    let dim = world.dimension_id();
+    tranca(&ASSENTOS).retain(|a| {
+        if dim != Some(a.dim.as_str()) || api.mobs.by_uuid(world, &a.id).and_then(|n| api.entities.with_entity(world, n, |e| e.vehicle() == Some(a.apoio))) == Some(true) {
+            return true;
+        }
+        api.apoios.remove(world, a.apoio);
+        false
+    });
     let mut viagens = tranca(&VIAGENS);
     viagens.retain(|v| {
         // Quem saiu do servidor ou não está nesta dimensão perde a viagem um segundo depois do prazo.
@@ -1015,6 +1155,14 @@ fn usar(c: &PreUseRay<'_>) -> bool {
             }
             return true;
         }
+    }
+    if let Some((p, _)) = c.block
+        && c.main_hand
+        && !c.sneaking
+        && ler_item(c.stack_nbt).is_none()
+        && sentar(c, p).is_some()
+    {
+        return true;
     }
     if criativo_operador(c.player) {
         return false;
@@ -1163,6 +1311,13 @@ mod tests {
             let [a, b, c] = missoes_de(dia);
             assert!(a != b && b != c && a != c);
         }
+    }
+
+    #[test]
+    fn limpar_um_reino_poupa_os_outros() {
+        assert!(ponto_perto("o|-10|66|190", "o", 0, 0) && ponto_perto("o|1000|-3|-900", "o", 1100, -800));
+        assert!(!ponto_perto("o|-10|66|201", "o", 0, 0) && !ponto_perto("n|0|0|0", "o", 0, 0) && !ponto_perto("lixo", "o", 0, 0));
+        assert!(FALAS.iter().all(|f| !f.1.is_empty()));
     }
 
     #[test]

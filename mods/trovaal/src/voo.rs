@@ -16,6 +16,8 @@ pub struct Comando {
     pub guinada: f64,
     pub inclinacao: f64,
     pub no_chao: bool,
+    /// 1 é a velocidade do Trovaal.
+    pub ritmo: f64,
 }
 
 /// Direção do olhar no padrão do jogo: guinada 0 é +Z, inclinação positiva olha para baixo.
@@ -32,7 +34,7 @@ pub fn velocidade(atual: [f64; 3], c: &Comando) -> [f64; 3] {
         v[1] = -GRAVIDADE; // mantém o contato com o chão
         return v;
     }
-    let ritmo = if c.corre { VOO_RAPIDO } else { VOO };
+    let ritmo = c.ritmo * if c.corre { VOO_RAPIDO } else { VOO };
     let f = direcao(c.guinada, if c.frente > 0.0 { c.inclinacao } else { 0.0 });
     let mut alvo: [f64; 3] = std::array::from_fn(|i| f[i] * c.frente * ritmo * if c.frente < 0.0 { 0.4 } else { 1.0 } + lado[i] * c.lado * ritmo * 0.5);
     alvo[1] += SUBIDA * (f64::from(c.sobe) - f64::from(c.desce));
@@ -41,11 +43,12 @@ pub fn velocidade(atual: [f64; 3], c: &Comando) -> [f64; 3] {
 
 #[test]
 fn voo_responde_aos_comandos() {
-    let base = || Comando { frente: 0.0, lado: 0.0, sobe: false, desce: false, corre: false, guinada: 0.0, inclinacao: 0.0, no_chao: false };
+    let base = || Comando { frente: 0.0, lado: 0.0, sobe: false, desce: false, corre: false, guinada: 0.0, inclinacao: 0.0, no_chao: false, ritmo: 1.0 };
     let firme = |c: Comando| (0..200).fold([0.0; 3], |v, _| velocidade(v, &c));
     let perto = |a: [f64; 3], b: [f64; 3]| a.iter().zip(b).all(|(x, y)| (x - y).abs() < 1e-6);
     assert!(perto(firme(base()), [0.0; 3])); // sem comando, paira
     assert!(perto(firme(Comando { frente: 1.0, ..base() }), [0.0, 0.0, VOO]));
+    assert!(firme(Comando { frente: 1.0, ritmo: 1.3, ..base() })[2] > VOO * 1.2);
     assert!(firme(Comando { frente: 1.0, corre: true, ..base() })[2] > VOO);
     assert!(firme(Comando { frente: 1.0, inclinacao: 45.0, ..base() })[1] < -0.5); // mergulha
     assert!(firme(Comando { lado: 1.0, ..base() })[0] > 0.1); // olhando para +Z, esquerda é +X

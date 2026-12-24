@@ -1,0 +1,121 @@
+# Norvendal: gerado por arte/testes.py.
+mods target/mods/eldravar.mmc target/mods/trovaal.mmc
+start
+wait 1
+reject Failed to|panicked|Unknown function
+botstart tester
+wait 3
+cmd op tester
+cmd gamemode creative tester
+cmd tp tester 1000.5 190 1000.5
+cmd forceload add 990 990 1010 1010
+await-cmd 60 Test passed && execute if loaded 1000 100 1000
+cmd execute positioned 1000 100 1000 run function eldravar:fundar_norvendal
+await 150 Norvendal est
+cmd deop tester
+cmd gamemode survival tester
+cmd tp tester 1000.5 76 1034.5
+wait 2
+bot cmd depositar
+await 5 guardou 20 coroas
+cmd tp tester 967.5 78 989.5
+wait 2
+bot use 967 77 989
+await 5 Que banquete|ainda est.{1,4} cheio
+cmd tp tester 1028.5 77 995.5
+wait 2
+bot use 1028 76 995
+wait 1
+bot click-match eldravar:menu menu
+cmd tp tester 969.5 77 1029.5
+wait 2
+bot use 969 76 1029
+wait 1
+bot click-match eldravar:missao/entregar/ 1
+cmd tp tester 965.5 77 1028.5
+wait 2
+bot use 965 76 1028
+wait 1
+bot click-match eldravar:sacar/ 1
+cmd tp tester 1029.5 78 1039.5
+wait 2
+bot use 1029 77 1039
+await 5 gelo de Norvendal
+cmd tp tester 1067.5 77 989.5
+wait 2
+bot use 1067 76 989
+await 5 leva cansa|cansa.{1,4}o embora
+cmd tp tester 1030.5 77 1045.5
+wait 2
+bot use 1030 76 1045
+wait 1
+bot click-match eldravar:menu menu
+cmd tp tester 1064.5 77 1042.5
+wait 2
+bot use 1064 76 1042
+await 5 achou 10 coroas
+cmd tp tester 1000.5 77 1028.5
+wait 2
+bot use 1000 76 1028
+await 5 engole sua coroa|brilha e devolve
+cmd tp tester 1009.5 77 1034.5
+wait 2
+bot use 1009 76 1034
+wait 1
+bot click-match eldravar:warp/ norvendal
+await 5 Viagem em 3 segundos
+wait 4
+cmd tp tester 979.5 83 921.5
+wait 2
+bot use 979 82 921
+await 5 Que banquete|ainda est.{1,4} cheio
+cmd tp tester 1020.5 82 922.5
+wait 2
+bot use 1020 81 922
+wait 1
+bot click-match eldravar:menu menu
+cmd tp tester 1012.5 74 916.5
+wait 2
+bot use 1012 73 916
+await 5 achou 15 coroas
+cmd tp tester 1037.5 83 915.5
+wait 2
+bot use 1037 82 915
+await 5 altar ainda descansa
+cmd tp tester 994.5 82 964.5
+wait 2
+bot use 994 81 964
+wait 1
+bot click-match eldravar:warp/ norvendal
+await 5 Viagem em 3 segundos
+wait 4
+cmd tp tester 985.5 82 924.5
+wait 2
+bot use 985 81 924
+await 5 Que banquete|ainda est.{1,4} cheio
+cmd tp tester 1012.5 74 916.5
+wait 2
+bot use 1012 73 916
+await 5 pegou sua parte daqui
+cmd tp tester 997.5 83 917.7
+wait 2
+bot interact villager 997.5 83 916.5 main
+await 5 minha corte|Um reino se mede|O tesoureiro separa
+cmd tp tester 1000.5 83 916.5
+wait 2
+cmd clear tester
+wait 1
+bot use 1000 83 915
+await-cmd 5 Test passed && execute if entity @e[type=minecraft:item_display,x=1000,y=83,z=915,distance=..3]
+await-cmd 5 Test passed && execute if entity @a[name=tester,x=1000,y=82,z=915,dx=0,dy=1,dz=0]
+bot input sneak
+wait 1
+bot input none
+await-cmd 5 Test failed && execute if entity @e[type=minecraft:item_display,x=1000,y=83,z=915,distance=..3]
+cmd tp tester 1000.5 76 1034.5
+wait 2
+await-cmd 5 Test passed. Count: [3-9][0-9] && execute if entity @e[type=minecraft:villager,tag=eld_npc,x=1000,y=76,z=1020,distance=..110]
+bot break 1000 75 1035
+wait 1
+await-cmd 5 Test failed && execute if block 1000 75 1035 minecraft:air
+stop

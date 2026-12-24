@@ -14,6 +14,6 @@ lista = f'#launcher|{v}.0|{sha(exe)}|{exe.stat().st_size}|{base}{exe.name}\n' + 
 # Primeiro os arquivos, depois a lista: assim ninguém recebe um endereço que ainda não existe.
 roda('gh', 'release', 'create', f'launcher-{v}', str(exe), str(comp), '--repo', 'Gabrieldasilvassd/dragoes-em-rust', '--title', f'Launcher de Eldravar {v}', '--notes', nota)
 (G / 'launcher').mkdir(exist_ok=True)
-for n in ('Launcher.cs', 'monta.py', 'publica.py', 'arte.py', 'fundo.png', 'icone.png'): shutil.copy(A / n, G / 'launcher' / n)
+for n in ('Launcher.cs', 'monta.py', 'publica.py', 'arte.py', 'fundo.png', 'icone.png', 'novidades.txt'): shutil.copy(A / n, G / 'launcher' / n)
 (G / 'launcher/pacote.txt').write_text(lista, encoding='utf-8', newline='\n')
 roda('git', 'add', 'launcher', 'README.md', d=G); roda('git', 'commit', '-m', f'Launcher {v}: {nota}\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>', d=G); roda('git', 'push', d=G)

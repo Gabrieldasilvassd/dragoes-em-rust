@@ -1,14 +1,8 @@
 """Gera a arte e os dados de Eldravar: castelo, NPCs, ofertas, pesca e reinos. Tudo original."""
-import gzip, json, shutil, struct
-from pathlib import Path
+import shutil
 from PIL import Image
-
-R = Path(__file__).resolve().parents[1] / 'resources'; NS = 'eldravar'
+from base import *
 shutil.rmtree(R, ignore_errors=True)
-def grava(p, t):
-    p = R / p; p.parent.mkdir(parents=True, exist_ok=True); p.write_text(t if isinstance(t, str) else json.dumps(t, ensure_ascii=False, indent=1), encoding='utf-8', newline='\n')
-def funcao(n, linhas): grava(f'data/{NS}/function/{n}.mcfunction', '\n'.join(linhas) + '\n')
-snbt = lambda v: json.dumps(v, ensure_ascii=False)
 
 # --- arte 16x16
 def icone(nome, linhas, cores):
@@ -32,122 +26,18 @@ LAMINA = {'a': (52, 60, 78), 'h': (58, 36, 22), 'i': (112, 74, 42)}
 for n, b, c, f, g in (('norvendal', (150, 190, 232), (226, 242, 255), (96, 150, 230), (30, 62, 132)), ('solmar', (226, 206, 150), (255, 246, 210), (255, 208, 84), (150, 98, 20)), ('brasmonte', (206, 146, 138), (255, 220, 208), (238, 86, 58), (112, 22, 22))):
     icone('espada_' + n, ESPADA, LAMINA | {'b': b, 'c': c, 'f': f, 'g': g})
 
-# --- comércio
-COROA = f'{NS}:coroa'
-def pilha(i, n=1, nome=None, cor='white', **comp):
-    if nome: comp['minecraft:custom_name'] = {'text': nome, 'color': cor, 'italic': False}
-    return {'id': i if ':' in i else 'minecraft:' + i, 'count': n} | ({'components': {k if ':' in k else 'minecraft:' + k: v for k, v in comp.items()}} if comp else {})
-compra = lambda i, n, coroas: {'buy': pilha(i, n), 'sell': pilha(COROA, coroas)}
-vende = lambda coroas, p: {'buy': pilha(COROA, coroas), 'sell': p}
-REINOS = {'norvendal': ('Norvendal', 'blue', 'lapis', 'silence'), 'solmar': ('Solmar', 'gold', 'gold', 'dune'), 'brasmonte': ('Brasmonte', 'red', 'redstone', 'rib')}
-PECAS = (('helmet', 'Elmo', 30), ('chestplate', 'Peitoral', 48), ('leggings', 'Calças', 42), ('boots', 'Botas', 26))
-armaduras = [vende(c, pilha('iron_' + p, 1, f'{t} de {n}', cor, trim={'material': 'minecraft:' + mat, 'pattern': 'minecraft:' + pad})) for n, cor, mat, pad in REINOS.values() for p, t, c in PECAS]
-NPCS = [  # id, nome, profissão, posição, giro, ofertas
-    ('negociante', 'Alden, o Negociante', 'cartographer', (-12, -9, 83), 0, [compra('wheat', 20, 3), compra('coal', 16, 3), compra('iron_ingot', 4, 4), compra('gold_ingot', 3, 6), compra('diamond', 1, 16), compra('emerald', 1, 8), compra('oak_log', 32, 3), compra('leather', 6, 3)]),
-    ('espadeiro', 'Brunna, a Espadeira', 'weaponsmith', (-30, -9, 103), 0, [vende(40, pilha('iron_sword', 1, f'Lâmina de {n}', cor, item_model=f'{NS}:espada_{k}', enchantments={'minecraft:sharpness': 2})) for k, (n, cor, *_) in REINOS.items()] + [vende(18, pilha('bow')), vende(4, pilha('arrow', 16)), vende(22, pilha('shield'))]),
-    ('armeiro', 'Godric, o Armeiro', 'armorer', (-26, -9, 104), 0, armaduras),
-    ('pescador', 'Tomé, o Pescador', 'fisherman', (3, -10, 168), 0, [vende(8, pilha('fishing_rod')), vende(45, pilha('fishing_rod', 1, 'Vara do Lago', 'aqua', enchantments={'minecraft:luck_of_the_sea': 2, 'minecraft:lure': 2})), compra('cod', 6, 3), compra('salmon', 5, 3), compra(f'{NS}:carpa_real', 1, 4), compra(f'{NS}:enguia_da_bruma', 1, 7), compra(f'{NS}:lucio_de_prata', 1, 14), compra(f'{NS}:peixe_dragao', 1, 60)]),
-    ('taverneira', 'Mirela, a Taverneira', 'butcher', (-20, -9, 78), 90, [vende(2, pilha('bread', 4)), vende(4, pilha('cooked_beef', 4)), vende(6, pilha('farmersdelight:beef_stew')), vende(6, pilha('farmersdelight:shepherds_pie')), vende(3, pilha('farmersdelight:apple_cider'))]),
-    ('cacador', 'Rurik, o Caçador', 'fletcher', (11, -9, 83), 0, [compra('rotten_flesh', 16, 3), compra('bone', 12, 3), compra('string', 12, 3), compra('spider_eye', 6, 3), compra('gunpowder', 6, 4), compra('ender_pearl', 2, 6), compra('blaze_rod', 2, 9)]),
-    ('domador', 'Ysolde, a Domadora', 'shepherd', (11, -9, 100), 0, [vende(5, pilha('glow_berries', 5)), vende(35, pilha('saddle')), vende(6, pilha('lead')), vende(3, pilha('stick', 1, 'Vara de Comando', 'aqua'))]),
-]
-def npc(i, nome, prof, pos, giro, ofertas):
-    dados = {'CustomName': {'text': nome, 'color': 'gold'}, 'CustomNameVisible': True, 'NoAI': True, 'Invulnerable': True, 'PersistenceRequired': True, 'Silent': True, 'Rotation': [float(giro), 0.0], 'Tags': ['eld_npc', 'eld_' + i],
-             'VillagerData': {'profession': 'minecraft:' + prof, 'level': 5, 'type': 'minecraft:plains'}, 'Offers': {'Recipes': [o | {'maxUses': 9999999, 'rewardExp': False, 'priceMultiplier': 0.0} for o in ofertas]}}
-    return f'summon minecraft:villager ~{pos[0]} ~{pos[1]} ~{pos[2]} {snbt(dados)}'
-funcao('npcs', ['kill @e[type=minecraft:villager,tag=eld_npc]'] + [npc(*n) for n in NPCS])
+funcao('npcs', [f'kill @e[type=minecraft:villager,tag=eld_npc,{PERTO}]'] + [npc(*n) for n in NPCS])
 
 # --- o reino: arte/reino.py desenha; aqui o desenho vira pedaços de 32x32 que o servidor coloca aos poucos
-def ler_nbt(d):
-    i = 0
-    def pega(f):
-        nonlocal i
-        v = struct.unpack_from('>' + f, d, i); i += struct.calcsize('>' + f); return v[0]
-    def texto():
-        nonlocal i
-        n = pega('H'); i += n; return d[i - n:i].decode()
-    def valor(t):
-        nonlocal i
-        if t == 7: n = pega('i'); i += n; return d[i - n:i]
-        if t == 8: return texto()
-        if t == 9: k = pega('b'); return [valor(k) for _ in range(pega('i'))]
-        if t == 10:
-            c = {}
-            while k := pega('b'): n = texto(); c[n] = valor(k)
-            return c
-        if t in (11, 12): return [pega('i' if t == 11 else 'q') for _ in range(pega('i'))]
-        return pega('?bhiqfd'[t])
-    t = pega('b'); texto(); return valor(t)
-A = Path(__file__).resolve().parent
-S = ler_nbt(gzip.decompress((A / 'reino.schem').read_bytes())); S = S.get('Schematic', S)
-META = json.loads((A / 'reino.json').read_text(encoding='utf-8')); OX, OY, OZ = META['origem']
-LX, LY, LZ = S['Width'], S['Height'], S['Length']
-G = S.get('Blocks') or {'Palette': S['Palette'], 'Data': S['BlockData']}
-NOMES = {v: k for k, v in G['Palette'].items()}; MAR = -13
-blocos, n, giro = [], 0, 0
-for c in G['Data']:
-    n |= (c & 127) << giro; giro += 7
-    if c < 128: blocos.append(n); n = giro = 0
-assert len(blocos) == LX * LY * LZ
-def nome(t): b = t.encode(); return struct.pack('>H', len(b)) + b
-def pedaco(x0, z0):
-    pal, lista, prova = {}, [], None
-    for y in range(LY):
-        for z in range(z0, min(z0 + 32, LZ)):
-            for x in range(x0, min(x0 + 32, LX)):
-                b = blocos[x + z * LX + y * LX * LZ]
-                vazio = NOMES[b] == 'minecraft:air'
-                # Ar só onde o mar entraria; acima dele a área já foi limpa.
-                if vazio and (y + OY > MAR or (x + OX) ** 2 + (z + OZ - 50) ** 2 > 146 ** 2): continue
-                base = NOMES[b].partition('[')[0]
-                if prova is None or any(t in base for t in ('stone', 'planks', 'brick', 'andesite', 'grass_block', 'concrete', 'tuff', 'terracotta')) and 'wall' not in base: prova = (x + OX, y + OY, z + OZ, base)
-                lista.append(b'\x09\0\x03pos\x03\0\0\0\x03' + struct.pack('>iii', x - x0, y, z - z0) + b'\x03\0\x05state' + struct.pack('>i', pal.setdefault(b, len(pal))) + b'\0')
-    if not lista: return None, None
-    paleta = b''
-    for b in pal:
-        base, _, props = NOMES[b].partition('[')
-        paleta += b'\x08\0\x04Name' + nome(base)
-        if props: paleta += b'\x0a\0\x0aProperties' + b''.join(b'\x08' + nome(k) + nome(v) for k, v in (q.split('=') for q in props[:-1].split(','))) + b'\0'
-        paleta += b'\0'
-    return prova, gzip.compress(b'\x0a\0\0\x03\0\x0bDataVersion' + struct.pack('>i', S['DataVersion']) + b'\x09\0\x04size\x03\0\0\0\x03' + struct.pack('>iii', 32, LY, 32)
-        + b'\x09\0\x08entities\x0a\0\0\0\0\x09\0\x07palette\x0a' + struct.pack('>i', len(pal)) + paleta + b'\x09\0\x06blocks\x0a' + struct.pack('>i', len(lista)) + b''.join(lista) + b'\0', mtime=0)
-CENTRO = 'execute at @e[type=minecraft:marker,tag=eld_centro,limit=1]'
-pedacos = []
-for z0 in range(0, LZ, 32):
-    for x0 in range(0, LX, 32):
-        prova, p = pedaco(x0, z0)
-        if p is None: continue
-        k, x, z = len(pedacos), x0 + OX, z0 + OZ; pedacos.append(k)
-        # O `place template` do servidor só procura no espaço `minecraft`.
-        arq = R / f'data/minecraft/structure/eldravar/{k}.nbt'; arq.parent.mkdir(parents=True, exist_ok=True); arq.write_bytes(p)
-        limpar = [f'fill ~{x} ~{y} ~{z} ~{x + 31} ~{y + 31} ~{z + 31} minecraft:air' for y in (MAR + 1, MAR + 33, MAR + 65)]
-        # Pilar até o fundo do mar, para a ilha não ficar suspensa.
-        if max(abs(x + 16), abs(z + 16 - 50)) < 110: limpar.append(f'fill ~{x} ~{OY - 26} ~{z} ~{x + 31} ~{OY - 1} ~{z + 31} minecraft:stone replace minecraft:water')
-        funcao(f'reino/{k}', limpar + [f'place template minecraft:eldravar/{k} ~{x} ~{OY} ~{z}', f'execute if block ~{prova[0]} ~{prova[1]} ~{prova[2]} {prova[3]} run scoreboard players add #pedacos eld 1'])
-        # Terreno ainda carregando: tenta de novo em um segundo, sem pular o pedaço.
-        carregado = f'positioned ~{x} ~ ~{z} if loaded ~ ~ ~ if loaded ~31 ~ ~ if loaded ~ ~ ~31 if loaded ~31 ~ ~31 positioned ~{-x} ~ ~{-z}'
-        funcao(f'tentar/{k}', [f'scoreboard players set #ok eld 0', f'{CENTRO} {carregado} run scoreboard players set #ok eld 1',
-            f'execute if score #ok eld matches 1 {CENTRO[8:]} run function {NS}:reino/{k}', f'execute if score #ok eld matches 0 run schedule function {NS}:tentar/{k} 1s'])
-total = len(pedacos)
-# O `tentar` exige os 32x32 inteiros de cada pedaço, então a área passa da borda do reino.
-quadras = [f'~{a} ~{b} ~{c} ~{d}' for a, c in ((-150, 12), (13, 175)) for b, d in ((-100, 62), (63, 225))]
-# Sem jogador perto o centro ainda não está carregado, e um marcador criado ali se perderia.
-funcao('fundar', [f'forceload add {q}' for q in quadras] + ['execute unless loaded ~ ~ ~ run say Carregando o terreno. Repita o comando em 20 segundos.', f'execute if loaded ~ ~ ~ run function {NS}:erguer'])
-funcao('erguer', ['kill @e[type=minecraft:marker,tag=eld_centro]', 'scoreboard players set #pedacos eld 0']
-    # O mar fica em y=62: a altura do reino é fixa, só importa onde a pessoa está.
-    + ['execute align xyz positioned ~0.5 ~ ~0.5 run summon minecraft:marker ~ 75 ~ {Tags:["eld_centro"]}', 'say Erguendo o reino de Eldravar. Leva cerca de um minuto.']
-    + [f'schedule function {NS}:tentar/{k} {100 + 6 * k}t' for k in pedacos] + [f'schedule function {NS}:conferir {100 + 6 * total}t'])
-funcao('conferir', [f'execute if score #pedacos eld matches ..{total - 1} run schedule function {NS}:conferir 1s', f'execute if score #pedacos eld matches {total}.. {CENTRO[8:]} run function {NS}:inaugurar'])
-def letreiro(x, y, z, t): return f'summon minecraft:text_display ~{x} ~{y} ~{z} ' + snbt({'Tags': ['eld_texto'], 'billboard': 'center', 'text': {'text': t, 'color': 'gold', 'bold': True}})
 WARPS = {'spawn': (0, -9, 104, 180), 'castelo': (0, 1, 21, 180), 'porto': (0, -9, 157, 0), 'arena': (57, -9, 66, -90), 'ninho': (-88, 35, 30, 180), 'mago': (66, -9, 119, 0)}
-funcao('inaugurar', ['kill @e[tag=eld_texto]', 'kill @e[type=minecraft:marker,tag=eld_botao]', 'ponto limpar', 'terreno proteger 10', 'execute positioned ~82 ~ ~66 run terreno arena 2']
+def inaugurar(META): return ([f'kill @e[tag=eld_texto,{PERTO}]', 'kill @e[type=minecraft:marker,tag=eld_botao]', 'ponto limpar', 'terreno proteger 10', 'execute positioned ~82 ~ ~66 run terreno arena 2']
     + [f'execute positioned ~{x} ~{y} ~{z} run ponto {a}' for x, y, z, a, *_ in META['pontos']]
     + [f'summon minecraft:marker ~{x} ~{y} ~{z} {{Tags:["eld_botao","eld_b_{n}"]}}' for x, y, z, n, *_ in META['botoes']]
     + ['summon minecraft:marker ~82 ~-9 ~66 {Tags:["eld_botao","eld_arena"]}']
     + [letreiro(x, y + 1.6, z, t) for x, y, z, _, _, t in META['pontos'] + META['botoes'] if t]
     + [f'execute positioned ~{x} ~{y} ~{z} rotated {g} 0 run marcarwarp {n}' for n, (x, y, z, g) in WARPS.items()]
-    + [f'function {NS}:npcs', 'setworldspawn ~ ~-9 ~104'] + [f'forceload remove {q}' for q in quadras]
-    + ['tellraw @a {"text":"O reino de Eldravar está de pé! Use /spawn para chegar.","color":"gold"}'])
+    + [f'function {NS}:npcs', 'setworldspawn ~ ~-9 ~104', 'tellraw @a {"text":"O reino de Eldravar está de pé! Use /spawn para chegar.","color":"gold"}'])
+total, META, CENTRO = ilha('reino', 'o reino de Eldravar', (0, 50), 146, inaugurar)
 
 # --- eventos: botões de verdade, lidos a cada tique
 def botao(n, f, cond='', espera=30):

@@ -1,0 +1,209 @@
+# As racas prontas: nascem, tem cor, so domam com a comida certa, voam e atacam.
+mods target\mods\trovaal.mmc
+start
+wait 1
+botstart tester
+wait 3
+expect \[bot\] joined as tester
+cmd op tester
+cmd gamemode survival tester
+cmd tp tester 1025.5 101 1022.5
+wait 3
+cmd gamerule minecraft:spawn_mobs false
+cmd fill 1010 99 1010 1040 99 1045 minecraft:stone
+cmd fill 1010 100 1010 1040 112 1045 minecraft:air
+cmd tp tester 1025.5 100 1022.5
+wait 1
+# pesadelo
+cmd dragao pesadelo 1025 100 1025
+await 5 pesadelo: criado #\d+
+wait 0.6
+cmd item replace entity tester weapon.mainhand with minecraft:cooked_mutton 12
+wait 0.4
+bot interact minecraft:ravager 1025.5 100 1025.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1025.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1025.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1025.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1025.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1025.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1025.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1025.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1025.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1025.5 main
+wait 0.3
+cmd trovaal lista
+await 5 pesadelo cor=\w+ confianca=100 domado=true
+cmd item replace entity tester weapon.mainhand with minecraft:saddle
+wait 0.4
+bot interact minecraft:ravager 1025.5 100 1025.5 main
+wait 0.3
+cmd item replace entity tester weapon.mainhand with minecraft:air
+wait 0.4
+bot interact minecraft:ravager 1025.5 100 1025.5 main
+wait 0.3
+wait 0.5
+cmd trovaal lista
+await 5 pesadelo .*sela=true .*montado=true
+cmd summon minecraft:chicken 1025.5 100 1030.5 {NoAI:1b,Tags:["alvo"]}
+cmd summon minecraft:chicken 1025.5 100 1031.5 {NoAI:1b,Tags:["alvo"]}
+cmd summon minecraft:chicken 1025.5 100 1032.5 {NoAI:1b,Tags:["alvo"]}
+cmd summon minecraft:chicken 1025.5 100 1033.5 {NoAI:1b,Tags:["alvo"]}
+wait 0.3
+cmd execute if entity @e[tag=alvo]
+await 5 Test passed. Count: 4
+bot look 0 28
+wait 0.4
+bot action trovaal:raio pressed
+wait 1.6
+cmd execute if entity @e[tag=alvo]
+await 5 (Test failed|Count: [123]\b)
+cmd kill @e[tag=alvo]
+bot input jump
+wait 1.5
+bot input none
+wait 0.4
+cmd trovaal lista
+await 5 montado=true .*pos=\S+,1[012]\d\.\d,
+cmd kill @e[type=minecraft:ravager]
+wait 0.6
+cmd kill @e[type=minecraft:item]
+cmd gamemode creative tester
+cmd tp tester 1025.5 100 1022.5
+cmd gamemode survival tester
+wait 1
+# skrill
+cmd dragao skrill 1025 100 1025
+await 5 skrill: criado #\d+
+wait 0.6
+cmd item replace entity tester weapon.mainhand with minecraft:cod 12
+wait 0.4
+bot interact minecraft:ravager 1025.5 100 1025.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1025.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1025.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1025.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1025.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1025.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1025.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1025.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1025.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1025.5 main
+wait 0.3
+cmd trovaal lista
+await 5 skrill cor=\w+ confianca=100 domado=true
+cmd item replace entity tester weapon.mainhand with minecraft:saddle
+wait 0.4
+bot interact minecraft:ravager 1025.5 100 1025.5 main
+wait 0.3
+cmd item replace entity tester weapon.mainhand with minecraft:air
+wait 0.4
+bot interact minecraft:ravager 1025.5 100 1025.5 main
+wait 0.3
+wait 0.5
+cmd trovaal lista
+await 5 skrill .*sela=true .*montado=true
+bot look 0 40
+wait 0.4
+bot action trovaal:raio pressed
+wait 0.2
+cmd execute if entity @e[type=minecraft:lightning_bolt]
+await 5 Test passed
+bot input jump
+wait 1.5
+bot input none
+wait 0.4
+cmd trovaal lista
+await 5 montado=true .*pos=\S+,1[012]\d\.\d,
+cmd kill @e[type=minecraft:ravager]
+wait 0.6
+cmd kill @e[type=minecraft:item]
+cmd gamemode creative tester
+cmd tp tester 1025.5 100 1022.5
+cmd gamemode survival tester
+wait 1
+# ziper
+cmd dragao ziper 1025 100 1025
+await 5 ziper: criado #\d+
+wait 0.6
+cmd item replace entity tester weapon.mainhand with minecraft:cooked_salmon 12
+wait 0.4
+bot interact minecraft:ravager 1025.5 100 1025.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1025.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1025.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1025.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1025.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1025.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1025.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1025.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1025.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1025.5 main
+wait 0.3
+cmd trovaal lista
+await 5 ziper cor=\w+ confianca=100 domado=true
+cmd item replace entity tester weapon.mainhand with minecraft:saddle
+wait 0.4
+bot interact minecraft:ravager 1025.5 100 1025.5 main
+wait 0.3
+cmd item replace entity tester weapon.mainhand with minecraft:air
+wait 0.4
+bot interact minecraft:ravager 1025.5 100 1025.5 main
+wait 0.3
+wait 0.5
+cmd trovaal lista
+await 5 ziper .*sela=true .*montado=true
+cmd summon minecraft:chicken 1025.5 100 1030.5 {NoAI:1b,Tags:["alvo"]}
+cmd summon minecraft:chicken 1025.5 100 1031.5 {NoAI:1b,Tags:["alvo"]}
+cmd summon minecraft:chicken 1025.5 100 1032.5 {NoAI:1b,Tags:["alvo"]}
+cmd summon minecraft:chicken 1025.5 100 1033.5 {NoAI:1b,Tags:["alvo"]}
+wait 0.3
+cmd execute if entity @e[tag=alvo]
+await 5 Test passed. Count: 4
+bot look 0 28
+wait 0.4
+bot action trovaal:raio pressed
+wait 1.6
+cmd execute if entity @e[tag=alvo]
+await 5 (Test failed|Count: [123]\b)
+cmd kill @e[tag=alvo]
+bot input jump
+wait 1.5
+bot input none
+wait 0.4
+cmd trovaal lista
+await 5 montado=true .*pos=\S+,1[012]\d\.\d,
+cmd kill @e[type=minecraft:ravager]
+wait 0.6
+cmd kill @e[type=minecraft:item]
+cmd gamemode creative tester
+cmd tp tester 1025.5 100 1022.5
+cmd gamemode survival tester
+wait 1
+reject panicked
+reject using a placeholder
+stop

@@ -71,14 +71,14 @@ wait 0.5
 bot interact minecraft:ravager 1025.5 100 1025.5 main
 wait 1
 cmd trovaal lista
-await 5 montado=true pos=\S+,100\.\d,
+await 5 montado=true .*pos=\S+,100\.\d,
 # Espaco decola e sobe; solto, paira.
 bot input jump
 wait 2
 bot input none
 wait 1
 cmd trovaal lista
-await 5 montado=true pos=\S+,1[12]\d\.\d,
+await 5 montado=true .*pos=\S+,1[12]\d\.\d,
 # Para a frente, olhando para +Z.
 bot look 0 0
 bot input forward
@@ -86,7 +86,7 @@ wait 1.5
 bot input none
 wait 1
 cmd trovaal lista
-await 5 montado=true pos=\S+,\S+,10[3-9]\d\.\d
+await 5 montado=true .*pos=\S+,\S+,10[3-9]\d\.\d
 # Raio na direcao do chao.
 cmd fill 1010 99 1045 1040 99 1070 minecraft:stone
 bot look 0 80

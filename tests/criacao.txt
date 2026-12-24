@@ -1,0 +1,111 @@
+# Casal, ninhada, ovo no colo, filhote que cresce, fome, escova, sangue, armas e armaduras.
+mods target\mods\trovaal.mmc
+start
+wait 1
+botstart tester
+wait 3
+expect \[bot\] joined as tester
+cmd op tester
+cmd gamemode survival tester
+cmd tp tester 1025.5 101 1022.5
+wait 3
+cmd gamerule minecraft:spawn_mobs false
+cmd fill 1010 99 1010 1040 99 1045 minecraft:stone
+cmd fill 1010 100 1010 1040 112 1045 minecraft:air
+cmd tp tester 1025.5 100 1022.5
+wait 1
+bot cmd dragao furia_da_noite casal
+await 5 furia_da_noite: casal com 2
+wait 1
+cmd trovaal lista
+await 5 2 carregado
+cmd trovaal lista
+await 5 (sexo=F.*sexo=M|sexo=M.*sexo=F)
+# Cenoura dourada nos dois: sai um ovo.
+cmd item replace entity tester weapon.mainhand with minecraft:golden_carrot 4
+wait 0.4
+bot interact minecraft:ravager 1022.5 100 1022.5 main
+wait 0.4
+bot interact minecraft:ravager 1028.5 100 1022.5 main
+wait 1.6
+cmd trovaal lista
+await 5 3 carregado.*fase=Ovo .*choco=(9|8)\d\d
+# Descansando, o casal nao cria de novo.
+bot interact minecraft:ravager 1028.5 100 1022.5 main
+wait 1.5
+cmd trovaal lista
+await 5 3 carregado
+# Sangue: so uma vez por descanso.
+cmd item replace entity tester weapon.mainhand with minecraft:glass_bottle 2
+wait 0.4
+bot interact minecraft:ravager 1028.5 100 1022.5 main
+wait 0.4
+bot interact minecraft:ravager 1028.5 100 1022.5 main
+wait 0.5
+cmd clear tester trovaal:sangue_raio 0
+await 5 Found 1 matching
+cmd trovaal lista
+await 5 humor=80
+# Escova devolve o humor.
+cmd item replace entity tester weapon.mainhand with minecraft:brush
+wait 0.4
+bot interact minecraft:ravager 1028.5 100 1022.5 main
+wait 0.5
+cmd trovaal lista
+reject humor=80 .*humor=80
+# O ovo abre e o filhote cresce ate virar adulto.
+cmd trovaal tempo 1000
+wait 0.5
+cmd trovaal lista
+await 5 fase=Filhote nivel=1 fome=70
+cmd attribute @e[type=minecraft:ravager,limit=1,sort=nearest,x=1022,y=100,z=1022] minecraft:scale get
+wait 0.5
+cmd trovaal tempo 900
+wait 0.5
+cmd trovaal lista
+await 5 fase=(Filhote|Jovem) nivel=[3-6]
+cmd trovaal tempo 3600
+wait 0.5
+cmd trovaal lista
+await 5 fome=0
+# Ovo como item: poe no chao, pega de volta com a cor.
+cmd kill @e[type=minecraft:ravager]
+wait 1.5
+cmd item replace entity tester weapon.mainhand with trovaal:ovo_gelo
+wait 0.4
+bot use 1025 99 1025 up
+wait 1
+cmd trovaal lista
+await 5 1 carregado.* gelo .*domado=true .*fase=Ovo
+cmd clear tester trovaal:ovo_gelo 0
+await 5 No items were found
+cmd setblock 1026 100 1025 minecraft:lantern
+cmd trovaal tempo 100
+wait 0.4
+cmd trovaal lista
+await 5 choco=([56]\d\d)
+bot input sneak
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1025.5 main
+wait 0.4
+bot input none
+cmd clear tester trovaal:ovo_gelo 0
+await 5 Found 1 matching
+wait 1.5
+cmd trovaal lista
+await 5 0 carregado
+# Armas e armaduras.
+cmd item replace entity tester armor.head with trovaal:elmo_raio
+cmd item replace entity tester armor.chest with trovaal:peitoral_raio
+cmd item replace entity tester armor.legs with trovaal:calca_raio
+cmd item replace entity tester armor.feet with trovaal:bota_raio
+cmd item replace entity tester weapon.mainhand with trovaal:espada_aco_fogo
+wait 1
+cmd attribute tester minecraft:armor get
+await 5 24
+cmd attribute tester minecraft:attack_damage get
+await 5 10
+reject panicked
+reject using a placeholder
+reject (?i)(invalid|failed to (parse|load)|unknown) .*trovaal
+stop
