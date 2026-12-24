@@ -1,8 +1,10 @@
-~|1/4|A história de Eldravar|Capítulos para seguir se quiser, com o mundo livre desde o começo.
-~|1/4|Objetivos para guildas|Metas em grupo, níveis e prêmios para o clã.
 ~|1/4|Combate aéreo|Lutar no céu montado no dragão, com fogo, gelo e raio.
 -||Casa do dragão|Um lugar seu para cuidar, alimentar e chocar ovos.
 -||Eventos da semana|Desafios com hora marcada e prêmios.
++|24/12|A Coroa Partida|A história de Eldravar em 10 capítulos, para seguir se quiser. Use /historia.
++|24/12|Metas e níveis para clãs|Meta da semana, prêmio no cofre e mais terrenos conforme o clã sobe.
++|24/12|Dragão voando de frente|A cabeça do dragão agora aponta para onde você voa.
++|24/12|Barra de itens corrigida|Não aparece mais rosa.
 +|24/12|Servidor aberto|Primeira versão no ar. Clique em Jogar e entre.
 +|24/12|Três reinos gigantes|Norvendal, Solmar e Brasmonte: castelo, 40 casas, 4 parques e 68 moradores em cada um. Use /warp.
 +|24/12|Dragões novos|Fogo, gelo e raio em 12 cores, e outras raças pelo mundo.

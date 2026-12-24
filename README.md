@@ -86,6 +86,7 @@ Quem chega recebe 20 coroas e escolhe um reino. A escolha é definitiva, rende m
 | `/saldo`, `/pagar`, `/mercado` | Cuidar do dinheiro |
 | `/terreno` | Comprar e proteger terras |
 | `/cla` | Criar clã, convidar e usar o cofre |
+| `/historia` | Seguir a história de Eldravar, capítulo por capítulo |
 | `/missao` | Ver e entregar as missões do dia |
 | `/kit` | Pegar os kits |
 
@@ -139,8 +140,8 @@ Além do Trovaal, há dragões de fogo, gelo e raio em 12 cores.
 - [x] Ovos, filhotes, casais, armas e armaduras de dragão
 - [x] Dragões de fogo, gelo e raio
 - [x] Colocar os reinos e os dragões novos no servidor
-- [ ] História em capítulos, opcional
-- [ ] Objetivos e níveis para guildas
+- [x] História em capítulos, opcional
+- [x] Objetivos e níveis para guildas
 - [ ] Combate aéreo e casa do dragão
 - [ ] Disputa entre os reinos
 

@@ -28,6 +28,8 @@ use moddedmc_api::{
 };
 use serde::{Deserialize, Serialize};
 
+use crate::historia::{CAPITULOS, Passo};
+
 type Id = String;
 type Res = Result<String, String>;
 
@@ -35,6 +37,9 @@ const MOEDA: &str = "eldravar:coroa";
 const PRECO_TERRENO: u64 = 25;
 const ESPERA_VIAGEM: u64 = 60;
 const DIA: u64 = 86_400;
+const NIVEL_MAXIMO: u64 = 10;
+/// Terrenos a mais por membro a cada nível do clã.
+const TERRENOS_POR_NIVEL: usize = 2;
 const REGISTRO: &str = "eldravar-blocos.tsv";
 
 struct Rank {
@@ -133,6 +138,10 @@ struct Conta {
     /// Dia e números das missões já entregues nele.
     missoes: (u64, BTreeSet<usize>),
     reliquias: BTreeSet<u8>,
+    /// Lugares da história já visitados, em qualquer ordem.
+    marcos: BTreeSet<String>,
+    /// Capítulos concluídos.
+    capitulo: usize,
 }
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -140,6 +149,21 @@ struct Cla {
     dono: Id,
     membros: Vec<Id>,
     cofre: u64,
+    /// Metas semanais cumpridas até hoje.
+    metas: u64,
+    /// Semana, pontos feitos nela e se a meta já foi paga.
+    semana: (u64, u64, bool),
+}
+impl Cla {
+    fn nivel(&self) -> u64 {
+        1 + self.metas.min(NIVEL_MAXIMO - 1)
+    }
+    fn meta(&self) -> u64 {
+        10 + 5 * self.nivel()
+    }
+    fn pontos(&self, semana: u64) -> u64 {
+        if self.semana.0 == semana { self.semana.1 } else { 0 }
+    }
 }
 /// `dono` vazio é área do servidor.
 #[derive(Clone, Default, Serialize, Deserialize)]
@@ -200,6 +224,25 @@ impl Dados {
             None => !mexer,
             Some(dono) => dono == id || t.confiados.iter().any(|c| c == id) || (t.cla && self.mesmo_cla(dono, id)),
         })
+    }
+    fn limite_terrenos(&self, id: &str) -> usize {
+        let bonus = self.cla_de(id).and_then(|n| self.clas.get(n)).map_or(0, |c| usize::try_from(c.nivel() - 1).unwrap_or(0));
+        RANKS[self.nivel(id)].terrenos + bonus * TERRENOS_POR_NIVEL
+    }
+    /// Soma pontos na meta semanal do clã. Ao bater a meta, paga o cofre uma vez e sobe o nível.
+    fn pontuar(&mut self, id: &str, pontos: u64, semana: u64) -> String {
+        let Some(nome) = self.cla_de(id).map(String::from) else { return String::new() };
+        let Some(c) = self.clas.get_mut(&nome) else { return String::new() };
+        let (antes, paga) = if c.semana.0 == semana { (c.semana.1, c.semana.2) } else { (0, false) };
+        let (meta, premio) = (c.meta(), 40 + 20 * c.nivel());
+        c.semana = (semana, antes + pontos, paga);
+        if paga || antes + pontos < meta {
+            return if paga { String::new() } else { format!(" Clã {nome}: {} de {meta} pontos na semana.", antes + pontos) };
+        }
+        c.semana.2 = true;
+        c.metas += 1;
+        c.cofre = c.cofre.saturating_add(premio);
+        format!(" §6Clã {nome} bateu a meta da semana! O cofre ganhou {premio} coroas e o clã está no nível {}.§r", c.nivel())
     }
     fn debitar(&mut self, id: &str, valor: u64) -> Result<(), String> {
         let c = self.conta(id);
@@ -370,7 +413,7 @@ pub fn start() -> Result<(), InterfaceUnavailable> {
 }
 
 /// Raiz, descrição e formas de uso. `<x>` é texto, `#x` é número, `!` no início pede operador.
-const COMANDOS: [(&str, &str, &[&str]); 20] = [
+const COMANDOS: [(&str, &str, &[&str]); 21] = [
     ("menu", "Abre o menu de Eldravar", &[""]),
     ("saldo", "Mostra suas coroas guardadas", &[""]),
     ("ricos", "As maiores fortunas", &[""]),
@@ -389,6 +432,7 @@ const COMANDOS: [(&str, &str, &[&str]); 20] = [
     ("cla", "Clãs", &["", "criar <nome>", "convidar <jogador>", "entrar", "sair", "expulsar <jogador>", "depositar #valor", "sacar #valor"]),
     ("terreno", "Proteção de terreno", &["", "comprar", "liberar", "confiar <jogador>", "cla", "!proteger #raio", "!arena #raio"]),
     ("missao", "Missões do dia", &["", "entregar #numero"]),
+    ("historia", "A Coroa Partida, a história de Eldravar", &["", "concluir", "diario", "ler #numero"]),
     ("ponto", "Marca um bloco clicável do reino", &["!<acao>"]),
     ("mercado", "Mercado dos jogadores", &["", "vender #preco", "comprar #numero", "retirar #numero"]),
 ];
@@ -423,8 +467,12 @@ pub fn register(reg: &mut Registry<'_>) -> Result<(), RegistrationError> {
     api.interaction.on_explosion_blocks(reg, explosao)?;
     api.interaction.on_player_melee_action(reg, golpe)?;
     api.vida.on_player_join(reg, |world, player, uuid| {
-        if let Err(e) = conhecer(world, player, &hex(uuid)) {
+        let id = hex(uuid);
+        if let Err(e) = conhecer(world, player, &id) {
             moddedmc_api::warn(&e);
+        }
+        if ver(world, |d| d.contas.get(&id).is_none_or(|c| c.capitulo == 0)) == Ok(true) {
+            player.send_message("§6Eldravar é livre: explore, voe e construa como quiser. Se quiser saber por que os dragões se calaram, use /historia. Para ir à capital, /spawn.");
         }
     })?;
     api.content.on_tick(reg, tique)
@@ -482,7 +530,76 @@ fn agir(world: World<'_>, player: Player<'_>, corpo: Entity<'_>, args: &[&str], 
     let quem = Quem { player, corpo, uuid, id: hex(uuid) };
     conhecer(world, player, &quem.id)?;
     let p = player.position();
-    executar(world, Some(&quem), origem.or(Some(([p.x, p.y, p.z], [p.yaw, p.pitch]))), args)
+    let r = executar(world, Some(&quem), origem.or(Some(([p.x, p.y, p.z], [p.yaw, p.pitch]))), args);
+    if r.is_ok() && matches!(args, ["livro" | "bencao", _, ..] | ["fala", "rei", ..] | ["missao", "entregar", ..]) {
+        marcar(world, &quem.id, &format!("{}-{}", args[0], args[1]))?;
+    }
+    r
+}
+
+/// Guarda um passo da história, uma vez só, mesmo que o capítulo dele ainda não tenha chegado.
+fn marcar(world: World<'_>, id: &str, marco: &str) -> Result<(), String> {
+    if ver(world, |d| d.contas.get(id).is_some_and(|c| c.marcos.contains(marco)))? {
+        return Ok(());
+    }
+    mudar(world, |d| {
+        d.conta(id).marcos.insert(marco.into());
+        Ok(())
+    })
+}
+
+fn historia(world: World<'_>, q: &Quem<'_>, altura: f64, sub: &str, args: &[&str]) -> Res {
+    let eu = q.id.as_str();
+    let (feitos, marcos, reliquias) = ver(world, |d| d.contas.get(eu).map(|c| (c.capitulo, c.marcos.clone(), c.reliquias.len())).unwrap_or_default())?;
+    let voando = || {
+        let api = API.get()?;
+        api.entities.with_entity(world, q.corpo.vehicle()?, |m| api.mobs.kind(m).is_some_and(|k| k.starts_with("trovaal:")))
+    };
+    let pronto = CAPITULOS.get(feitos).is_some_and(|c| match c.passo {
+        Passo::Marco(m) => marcos.contains(m),
+        Passo::Voando(y) => altura >= y && voando() == Some(true),
+        Passo::Reliquias(n) => reliquias >= n,
+    });
+    let botao = |a: &str, b: &str| (a.to_string(), b.to_string());
+    match sub {
+        "concluir" => {
+            let c = CAPITULOS.get(feitos).ok_or("Você já viu tudo o que foi escrito até aqui. Mais capítulos virão.")?;
+            if !pronto {
+                return Err(format!("Ainda não. {}", c.objetivo));
+            }
+            let mais = mudar(world, |d| {
+                if d.conta(eu).capitulo != feitos {
+                    return Err("Esse capítulo já foi concluído.".into());
+                }
+                d.conta(eu).capitulo += 1;
+                d.creditar(eu, c.premio)?;
+                Ok(d.pontuar(eu, 3, agora() / (7 * DIA)))
+            })?;
+            q.player.send_message(&format!("§6{}: concluído.§r Você recebeu {} coroas.{mais}", c.titulo, c.premio));
+            mostrar(q, c.titulo, c.fim.into(), &[botao(if feitos + 1 < CAPITULOS.len() { "Próximo capítulo" } else { "Meu diário" }, if feitos + 1 < CAPITULOS.len() { "historia" } else { "historia/diario" })])
+        }
+        "diario" => {
+            let v: Vec<_> = CAPITULOS.iter().take(feitos).enumerate().map(|(i, c)| (format!("{}. {}", i + 1, c.titulo), format!("historia/ler/{}", i + 1))).collect();
+            mostrar(q, "Diário", format!("Capítulos vividos: {feitos} de {}.", CAPITULOS.len()), &v)
+        }
+        "ler" => {
+            let n = usize::try_from(numero(args, 2)?).unwrap_or(usize::MAX);
+            let c = CAPITULOS.get(n.wrapping_sub(1)).filter(|_| n <= feitos).ok_or("Esse capítulo ainda não foi vivido.")?;
+            mostrar(q, c.titulo, format!("{}\n\n{}", c.texto, c.fim), &[botao("Meu diário", "historia/diario")])
+        }
+        _ => {
+            let Some(c) = CAPITULOS.get(feitos) else { return historia(world, q, altura, "diario", args) };
+            let mut v = Vec::new();
+            if pronto {
+                v.push(botao("Concluir capítulo", "historia/concluir"));
+            }
+            if !c.onde.is_empty() {
+                v.push(botao("Viajar até lá", &format!("warp/{}", c.onde)));
+            }
+            v.push(botao("Meu diário", "historia/diario"));
+            mostrar(q, &format!("Capítulo {}: {}", feitos + 1, c.titulo), format!("{}\n\nObjetivo: {}\nPrêmio: {} coroas. Sem pressa: a história espera por você.", c.texto, c.objetivo, c.premio), &v)
+        }
+    }
 }
 
 fn conhecer(world: World<'_>, player: Player<'_>, id: &str) -> Result<(), String> {
@@ -574,7 +691,7 @@ fn executar(world: World<'_>, quem: Option<&Quem<'_>>, origem: Option<([f64; 3],
     match (raiz, sub) {
         ("menu", _) => {
             let (coroas, rank, cla) = ver(world, |d| (d.contas.get(eu).map_or(0, |c| c.coroas), RANKS[d.nivel(eu)].nome, d.cla_de(eu).unwrap_or("nenhum").to_string()))?;
-            mostrar(q, "Eldravar", format!("Saldo: {coroas} coroas\nRank: {rank}\nClã: {cla}"), &[("Ir para Pedralva", "spawn"), ("Minha casa", "casa"), ("Marcar casa aqui", "marcarcasa"), ("Lugares públicos", "warp"), ("Missões do dia", "missao"), ("Mercado", "mercado"), ("Kits", "kit"), ("Meu clã", "cla"), ("Este terreno", "terreno"), ("Guardar moedas", "depositar"), ("Mais ricos", "ricos")].map(|(a, b)| (a.into(), b.into())))
+            mostrar(q, "Eldravar", format!("Saldo: {coroas} coroas\nRank: {rank}\nClã: {cla}"), &[("Ir para Pedralva", "spawn"), ("Minha casa", "casa"), ("Marcar casa aqui", "marcarcasa"), ("Lugares públicos", "warp"), ("A história", "historia"), ("Missões do dia", "missao"), ("Meu clã", "cla"), ("Mercado", "mercado"), ("Kits", "kit"), ("Meu clã", "cla"), ("Este terreno", "terreno"), ("Guardar moedas", "depositar"), ("Mais ricos", "ricos")].map(|(a, b)| (a.into(), b.into())))
         }
         ("saldo", _) => ver(world, |d| format!("Você tem {} coroas guardadas.", d.contas.get(eu).map_or(0, |c| c.coroas))),
         ("ricos", _) => ver(world, |d| {
@@ -706,7 +823,8 @@ fn executar(world: World<'_>, quem: Option<&Quem<'_>>, origem: Option<([f64; 3],
                     return Err("Você já entregou essa missão hoje.".into());
                 }
                 d.creditar(eu, premio)?;
-                Ok(format!("Missão cumprida! Você recebeu {premio} coroas."))
+                let mais = d.pontuar(eu, 1, hoje / 7);
+                Ok(format!("Missão cumprida! Você recebeu {premio} coroas.{mais}"))
             })
         }
         ("missao", _) => {
@@ -739,7 +857,8 @@ fn executar(world: World<'_>, quem: Option<&Quem<'_>>, origem: Option<([f64; 3],
                     d.creditar(eu, 100)?;
                     return Ok("Você achou as oito relíquias de Eldravar e recebeu 100 coroas!".into());
                 }
-                Ok(format!("Relíquia encontrada! {achadas} de {RELIQUIAS}."))
+                let mais = d.pontuar(eu, 2, agora() / (7 * DIA));
+                Ok(format!("Relíquia encontrada! {achadas} de {RELIQUIAS}.{mais}"))
             })
         }
         ("livro", n) => {
@@ -779,6 +898,7 @@ fn executar(world: World<'_>, quem: Option<&Quem<'_>>, origem: Option<([f64; 3],
             esperar(world, eu, &format!("tesouro-{lugar}"), DIA, premio, "Você já pegou sua parte daqui")?;
             Ok(format!("Você achou {premio} coroas! Elas foram para o seu saldo. Volte amanhã."))
         }
+        ("historia", _) => historia(world, q, pos[1], sub, args),
         ("cla", _) => cla(world, q, sub, args),
         ("terreno", _) => terreno(world, q, sub, args, &aqui),
         ("mercado", _) => mercado(world, q, api, sub, args),
@@ -857,7 +977,7 @@ fn cla(world: World<'_>, q: &Quem<'_>, sub: &str, args: &[&str]) -> Res {
         "" => ver(world, |d| {
             d.cla_de(eu).and_then(|n| d.clas.get(n).map(|c| (n, c))).map_or_else(
                 || "Você não está em um clã. Use /cla criar <nome>.".to_string(),
-                |(n, c)| format!("Clã {n}, líder {}, cofre com {} coroas. Membros: {}", d.nome(&c.dono), c.cofre, c.membros.iter().map(|m| d.nome(m)).collect::<Vec<_>>().join(", ")),
+                |(n, c)| format!("Clã {n}, nível {}, líder {}, cofre com {} coroas. Meta da semana: {} de {} pontos (missão 1, relíquia 2, capítulo da história 3). Cada nível dá mais {TERRENOS_POR_NIVEL} terrenos por membro. Membros: {}", c.nivel(), d.nome(&c.dono), c.cofre, c.pontos(agora() / (7 * DIA)), c.meta(), c.membros.iter().map(|m| d.nome(m)).collect::<Vec<_>>().join(", ")),
             )
         }),
         "convidar" => {
@@ -888,7 +1008,7 @@ fn cla(world: World<'_>, q: &Quem<'_>, sub: &str, args: &[&str]) -> Res {
                     if d.clas.contains_key(&n) {
                         return Err("Já existe um clã com esse nome.".into());
                     }
-                    d.clas.insert(n.clone(), Cla { dono: eu.into(), membros: vec![eu.into()], cofre: 0 });
+                    d.clas.insert(n.clone(), Cla { dono: eu.into(), membros: vec![eu.into()], ..Cla::default() });
                     Ok(format!("Clã {n} fundado."))
                 }
                 "entrar" => {
@@ -960,9 +1080,9 @@ fn terreno(world: World<'_>, q: &Quem<'_>, sub: &str, args: &[&str], aqui: &str)
             if d.terrenos.contains_key(aqui) {
                 return Err("Este terreno já tem dono.".into());
             }
-            let (tenho, limite) = (d.terrenos.values().filter(|t| t.dono.as_deref() == Some(eu)).count(), RANKS[d.nivel(eu)].terrenos);
+            let (tenho, limite) = (d.terrenos.values().filter(|t| t.dono.as_deref() == Some(eu)).count(), d.limite_terrenos(eu));
             if tenho >= limite {
-                return Err(format!("Você já tem {limite} terrenos, o limite do seu rank."));
+                return Err(format!("Você já tem {limite} terrenos, o seu limite."));
             }
             d.debitar(eu, PRECO_TERRENO)?;
             d.terrenos.insert(aqui.into(), Terreno { dono: Some(eu.into()), ..Terreno::default() });
@@ -1297,7 +1417,7 @@ mod tests {
         assert!(d.pode(&k, "b", true));
         d.terrenos.insert(k.clone(), Terreno { dono: Some("a".into()), ..Terreno::default() });
         assert!(d.pode(&k, "a", true) && !d.pode(&k, "b", false));
-        d.clas.insert("x".into(), Cla { dono: "a".into(), membros: vec!["a".into(), "b".into()], cofre: 0 });
+        d.clas.insert("x".into(), Cla { dono: "a".into(), membros: vec!["a".into(), "b".into()], ..Cla::default() });
         assert!(!d.pode(&k, "b", true));
         d.terrenos.get_mut(&k).unwrap().cla = true;
         assert!(d.pode(&k, "b", true) && !d.pode(&k, "c", true));
@@ -1318,6 +1438,25 @@ mod tests {
         assert!(ponto_perto("o|-10|66|190", "o", 0, 0) && ponto_perto("o|1000|-3|-900", "o", 1100, -800));
         assert!(!ponto_perto("o|-10|66|201", "o", 0, 0) && !ponto_perto("n|0|0|0", "o", 0, 0) && !ponto_perto("lixo", "o", 0, 0));
         assert!(FALAS.iter().all(|f| !f.1.is_empty()));
+    }
+
+    #[test]
+    fn meta_do_cla_paga_uma_vez_por_semana() {
+        let mut d = Dados::default();
+        assert_eq!(d.pontuar("a", 5, 1), "");
+        d.clas.insert("x".into(), Cla { dono: "a".into(), membros: vec!["a".into()], ..Cla::default() });
+        let base = d.limite_terrenos("a");
+        d.pontuar("a", 14, 1);
+        assert_eq!((d.clas["x"].cofre, d.clas["x"].nivel()), (0, 1));
+        d.pontuar("a", 1, 1);
+        d.pontuar("a", 50, 1);
+        assert_eq!((d.clas["x"].cofre, d.clas["x"].nivel()), (60, 2));
+        assert_eq!(d.limite_terrenos("a"), base + TERRENOS_POR_NIVEL);
+        d.pontuar("a", 3, 2);
+        assert_eq!((d.clas["x"].pontos(2), d.clas["x"].pontos(3), d.clas["x"].cofre), (3, 0, 60));
+        // Conta salva antes da história continua abrindo.
+        let antiga: Conta = serde_json::from_str(r#"{"nome":"a","coroas":5}"#).unwrap();
+        assert_eq!((antiga.capitulo, antiga.coroas), (0, 5));
     }
 
     #[test]

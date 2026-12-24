@@ -81,6 +81,7 @@ fn cada_raca_tem_seus_arquivos() {
         let modelo = r.modelo.strip_prefix("trovaal:").unwrap();
         let rig = std::fs::read_to_string(format!("{pasta}moddedmc/rigs/{modelo}.json")).unwrap();
         assert!(r.cores.iter().all(|c| rig.contains(&format!("\"{c}\":"))), "{}", r.nome);
+        assert!(rig.contains("\"yaw_offset\":180"), "{} voaria de costas", r.nome);
         assert!(std::path::Path::new(&format!("{pasta}models/{}.json", r.icone.strip_prefix("trovaal:").unwrap())).exists());
         assert!(std::path::Path::new(&format!("{pasta}models/item/ovo_{}.json", r.nome)).exists());
         assert!(std::ptr::eq(por_id(r.id).unwrap(), r));

@@ -108,7 +108,7 @@ for c in anims_out.values():
         if 'rotation' in b: b['rotation'] = {t: gira(a) for t, a in b['rotation'].items()}
 save('geckolib/models/trovaal.geo.json', geo_out)
 save('geckolib/animations/trovaal.animation.json', {'format_version': '1.8.0', 'animations': anims_out})
-save('moddedmc/rigs/trovaal_display.json', {'geometry': 'trovaal:trovaal', 'animations': 'trovaal:trovaal', 'texture': 'trovaal:textures/entity/trovaal.png', 'clip': 'parado', 'transition_ticks': 5, 'controllers': [{'name': 'corpo', 'transition_ticks': 5}, {'name': 'ataque', 'transition_ticks': 1}], 'rider_seats': [{'bone': 'corpo', 'y': 7, 'z': -5}]})
+save('moddedmc/rigs/trovaal_display.json', {'geometry': 'trovaal:trovaal', 'animations': 'trovaal:trovaal', 'texture': 'trovaal:textures/entity/trovaal.png', 'clip': 'parado', 'yaw_offset': 180, 'transition_ticks': 5, 'controllers': [{'name': 'corpo', 'transition_ticks': 5}, {'name': 'ataque', 'transition_ticks': 1}], 'rider_seats': [{'bone': 'corpo', 'y': 7, 'z': -5}]})
 save('models/item/trovaal.json', {'parent': 'minecraft:item/generated', 'textures': {'layer0': 'trovaal:item/trovaal'}})
 t = R / 'textures'; (t / 'entity').mkdir(parents=True, exist_ok=True); (t / 'item').mkdir(exist_ok=True)
 Image.fromarray(tex).save(t / 'entity' / 'trovaal.png'); Image.fromarray(tex[24:40, 0:16]).save(t / 'item' / 'trovaal.png')

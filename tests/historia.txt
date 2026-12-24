@@ -1,0 +1,80 @@
+# A Coroa Partida: capítulos concluídos por quem fez o objetivo, em qualquer ordem, e pontos para o clã.
+mods target/mods/eldravar.mmc target/mods/trovaal.mmc
+start
+wait 1
+reject Failed to|panicked|Unknown function
+botstart tester
+await 10 use /historia
+cmd op tester
+cmd gamemode creative tester
+cmd gamerule minecraft:spawn_mobs false
+cmd tp tester 1025.5 101 1022.5
+wait 3
+cmd fill 1010 99 1010 1040 99 1045 minecraft:stone
+cmd fill 1010 100 1010 1040 112 1045 minecraft:air
+cmd setblock 1024 100 1024 minecraft:lectern
+cmd setblock 1026 100 1024 minecraft:gilded_blackstone
+cmd execute positioned 1024 100 1024 run ponto livro-1
+cmd execute positioned 1026 100 1024 run ponto bencao-norvendal
+cmd tp tester 1025.5 100 1022.5
+wait 1
+bot cmd cla criar corvos
+await 5 corvos fundado
+wait 1
+# sem ter feito o objetivo, nada acontece
+bot cmd historia concluir
+await 5 Ainda n
+wait 1
+# o altar do terceiro capítulo, antes da hora, também conta
+bot use 1026 100 1024
+await 5 dura 10 minutos
+wait 1.2
+bot use 1024 100 1024
+wait 1.2
+bot cmd historia concluir
+await 5 recebeu 10 coroas.*3 de 15 pontos
+wait 1.2
+cmd item replace entity tester hotbar.0 with minecraft:wheat 64
+cmd item replace entity tester hotbar.1 with minecraft:iron_ingot 64
+cmd item replace entity tester hotbar.2 with minecraft:cod 64
+cmd item replace entity tester hotbar.3 with minecraft:oak_log 64
+cmd item replace entity tester hotbar.4 with minecraft:bone 64
+cmd item replace entity tester hotbar.5 with minecraft:gold_ingot 64
+cmd item replace entity tester hotbar.6 with minecraft:coal 64
+cmd item replace entity tester hotbar.7 with minecraft:leather 64
+cmd item replace entity tester hotbar.8 with minecraft:rotten_flesh 64
+cmd item replace entity tester inventory.0 with minecraft:diamond 64
+cmd item replace entity tester inventory.1 with minecraft:string 64
+cmd item replace entity tester inventory.2 with minecraft:salmon 64
+wait 0.5
+bot cmd missao entregar 1
+await 5 cumprida.*4 de 15 pontos
+wait 1.2
+bot cmd historia concluir
+await 5 Um Nome na Cidade.*7 de 15 pontos
+wait 1.2
+bot cmd historia concluir
+await 5 O Caco de Gelo.*10 de 15 pontos
+wait 1.2
+bot cmd historia concluir
+await 5 Ainda n.*Solmar
+wait 1.2
+bot cmd historia
+wait 1
+bot click-match eldravar:historia/diario historia/diario
+wait 1.2
+bot click-match eldravar:historia/ler/1 historia/ler/1
+wait 1.2
+bot cmd historia ler 9
+await 5 ainda n
+wait 1.2
+bot cmd cla
+await 5 vel 1.*10 de 15 pontos
+stop
+start
+await-cmd 10 Test (passed|failed) && execute if loaded 1024 100 1024
+botstart tester
+wait 4
+bot cmd historia concluir
+await 5 Ainda n.*Solmar
+stop

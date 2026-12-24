@@ -1,0 +1,123 @@
+# A história até o fim: três altares, um rei, voo num dragão e as oito relíquias.
+mods target/mods/eldravar.mmc target/mods/trovaal.mmc
+start
+wait 1
+reject Failed to|panicked|Unknown function
+botstart tester
+wait 3
+cmd op tester
+cmd gamemode creative tester
+cmd gamerule minecraft:spawn_mobs false
+cmd tp tester 1025.5 101 1022.5
+wait 3
+cmd fill 1010 99 1010 1040 99 1045 minecraft:stone
+cmd fill 1010 100 1010 1040 112 1045 minecraft:air
+cmd fill 1018 100 1024 1031 100 1024 minecraft:gilded_blackstone
+cmd fill 1010 219 1010 1040 219 1045 minecraft:stone
+cmd execute positioned 1018 100 1024 run ponto livro-1
+cmd execute positioned 1019 100 1024 run ponto bencao-norvendal
+cmd execute positioned 1020 100 1024 run ponto bencao-solmar
+cmd execute positioned 1021 100 1024 run ponto bencao-brasmonte
+cmd execute positioned 1022 100 1024 run ponto fala-rei-Olavo
+cmd execute positioned 1023 100 1024 run ponto reliquia-1
+cmd execute positioned 1024 100 1024 run ponto reliquia-2
+cmd execute positioned 1025 100 1024 run ponto reliquia-3
+cmd execute positioned 1026 100 1024 run ponto reliquia-4
+cmd execute positioned 1027 100 1024 run ponto reliquia-5
+cmd execute positioned 1028 100 1024 run ponto reliquia-6
+cmd execute positioned 1029 100 1024 run ponto reliquia-7
+cmd execute positioned 1030 100 1024 run ponto reliquia-8
+cmd give tester minecraft:wheat 64
+cmd give tester minecraft:iron_ingot 64
+cmd give tester minecraft:oak_log 64
+cmd give tester minecraft:cod 64
+cmd give tester minecraft:bone 64
+cmd give tester minecraft:gold_ingot 64
+cmd give tester minecraft:coal 64
+cmd give tester minecraft:leather 64
+cmd give tester minecraft:rotten_flesh 64
+cmd give tester minecraft:diamond 64
+cmd give tester minecraft:string 64
+cmd give tester minecraft:salmon 64
+cmd tp tester 1022.5 100 1022.5
+wait 1
+bot cmd missao entregar 1
+await 5 cumprida
+wait 1.2
+bot use 1018 100 1024
+wait 1.2
+bot use 1019 100 1024
+wait 1.2
+bot use 1020 100 1024
+wait 1.2
+bot use 1021 100 1024
+wait 1.2
+bot use 1022 100 1024
+await 5 Olavo
+wait 1.2
+bot cmd historia concluir
+await 5 recebeu 1[05] coroas
+wait 1.2
+bot cmd historia concluir
+await 5 recebeu 1[05] coroas
+wait 1.2
+bot cmd historia concluir
+await 5 recebeu 1[05] coroas
+wait 1.2
+bot cmd historia concluir
+await 5 recebeu 1[05] coroas
+wait 1.2
+bot cmd historia concluir
+await 5 recebeu 1[05] coroas
+wait 1.2
+bot cmd historia concluir
+await 5 recebeu 1[05] coroas
+wait 1.2
+bot cmd historia concluir
+await 5 Ainda n.*Monte num
+cmd clear tester
+cmd tp tester 1025.5 220 1020.5
+wait 2
+bot cmd dragao fogo casal
+await 5 casal com 2
+wait 1
+bot interact minecraft:ravager 1022.5 220 1020.5 main
+wait 1
+cmd trovaal lista
+await 5 montado=true
+bot cmd historia concluir
+await 5 recebeu 30 coroas
+wait 1.2
+bot cmd historia concluir
+await 5 recebeu 25 coroas
+wait 1.2
+bot cmd historia concluir
+await 5 Ainda n.*quatro
+cmd kill @e[type=minecraft:ravager]
+cmd tp tester 1027.5 100 1022.5
+wait 1.5
+bot use 1023 100 1024
+wait 1.2
+bot use 1024 100 1024
+wait 1.2
+bot use 1025 100 1024
+wait 1.2
+bot use 1026 100 1024
+wait 1.2
+bot use 1027 100 1024
+wait 1.2
+bot use 1028 100 1024
+wait 1.2
+bot use 1029 100 1024
+wait 1.2
+bot use 1030 100 1024
+wait 1.2
+bot cmd historia concluir
+await 5 recebeu 25 coroas
+wait 1.2
+bot cmd historia concluir
+await 5 recebeu 60 coroas
+wait 1.2
+bot cmd historia concluir
+await 5 Mais cap
+stop

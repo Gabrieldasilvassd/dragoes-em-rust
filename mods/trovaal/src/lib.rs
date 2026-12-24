@@ -863,7 +863,7 @@ fn desenhar(api: &Api, world: World<'_>, mob: Entity<'_>, r: &Raca, e: &Estado, 
         let cor = cor(api, mob, r, e);
         if ovo { pilha(r, RIG_OVO, &format!("{}_{cor}", r.nome), false, clipe, false, -1) } else { pilha(r, r.modelo, cor, e.sela, clipe, clipes.1, mob.id()) }
     };
-    // O jogo já gira itens expostos em 180 graus, então o modelo (que olha para -Z) fica de frente.
+    // O modelo olha para -Z. O jogo gira itens expostos em 180 graus, mas o companion desenha antes desse giro: por isso o `yaw_offset` 180 em cada rig.
     let (sen, cos) = (f64::from(-view.body_yaw).to_radians() / 2.0).sin_cos();
     let quadro = ItemDisplay { position: view.position, rotation: [0.0, sen as f32, 0.0, cos as f32], scale: if ovo { 1.0 } else { e.escala() }, context: 0, interpolation: 2 };
     let vivo_ainda = vivo.display != 0
