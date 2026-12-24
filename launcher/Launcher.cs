@@ -81,7 +81,8 @@ static class Pacote {
             var nome = Path.GetFileNameWithoutExtension(alvo); diz("Conferindo " + nome, (double)feito / total);
             if (!File.Exists(alvo) || ShaArq(alvo) != i.Sha) {
                 var tmp = alvo + ".parte";
-                if (i.Url == "interno") File.WriteAllBytes(tmp, Recurso("companion.jar"));
+                var meu = Recurso("companion.jar"); // o que já veio no programa não precisa ser baixado
+                if (i.Url == "interno" || Sha(new MemoryStream(meu)) == i.Sha) File.WriteAllBytes(tmp, meu);
                 else for (int t = 1; ; t++) try {
                     Baixar(i, tmp, g => diz("Baixando " + nome, (double)(feito + g) / total)); break;
                 } catch (Exception e) { if (t == 3) throw new Aviso("Não consegui baixar " + nome + ". Confira sua internet e tente de novo.\n(" + e.Message + ")"); Thread.Sleep(1500); }
