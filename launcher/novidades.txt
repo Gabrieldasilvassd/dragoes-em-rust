@@ -1,8 +1,8 @@
 ~|3/4|Reinos gigantes|Norvendal, Solmar e Brasmonte: castelo, 40 casas, 4 parques e 68 moradores em cada um. Prontos e testados, falta entrar no servidor.
 ~|3/4|Dragões novos|Fogo, gelo e raio em 12 cores. Prontos e testados, falta entrar no servidor.
 ~|3/4|Cuidar e evoluir dragões|Fome, carinho, crescimento, casais, ovos, espadas e armaduras de dragão.
--||Endereço próprio do servidor|Um nome fácil no lugar de números, com proteção contra ataques.
 -||Eventos e recompensas|Desafios da semana, mais missões e prêmios para os clãs.
++|24/12|Entrada pelo launcher|O botão Jogar já abre o Minecraft dentro de Eldravar.
 +|24/12|Aba de atualizações|Acompanhe por aqui o que está sendo feito.
 +|24/12|Aba de shaders|Instale um shader leve com um clique e desligue quando quiser.
 +|24/12|HUD de aço e ouro|Barras, corações e janelas com cara medieval.

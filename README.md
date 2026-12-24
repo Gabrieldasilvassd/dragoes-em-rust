@@ -9,7 +9,7 @@
 
 Um RPG medieval com dragões para o servidor [moddedMC](https://github.com/devmogged/moddedMC-rust). Jure lealdade a um reino, faça comércio em Pedralva, pesque no lago real e ganhe a confiança de um dragão de tempestade.
 
-> **Ainda não está aberto para jogar.** O que está marcado como testado passou com jogadores automáticos. Falta ver tudo dentro do Minecraft.
+> **Em fase de testes.** A capital Pedralva já está no servidor. Os três reinos e os dragões novos passaram nos testes com jogadores automáticos e ainda vão entrar.
 
 ## O reino de Pedralva
 
@@ -50,7 +50,7 @@ Uma ilha de 293 × 299 blocos com castelo, vila, montanha do dragão, plantaçõ
 
 ### [⬇ Baixar o instalador para Windows](https://github.com/Gabrieldasilvassd/dragoes-em-rust/releases/latest/download/Instalar-Eldravar.exe)
 
-É preciso ter o Minecraft Java original. O servidor ainda não está aberto ao público: por enquanto o instalador prepara o jogo com os mods, e quando o servidor abrir ele se atualiza sozinho e passa a entrar direto. O Windows pode avisar que o programa é desconhecido, porque ele não tem assinatura paga.
+É preciso ter o Minecraft Java original. O botão Jogar prepara os mods e entra direto no servidor, que está em fase de testes. O Windows pode avisar que o programa é desconhecido, porque ele não tem assinatura paga.
 
 Um instalador para Windows que deixa tudo pronto: baixa cada mod do site oficial, confere se o arquivo chegou certo, cria o perfil e abre o launcher oficial do Minecraft, que já entra no servidor. Quando sai uma versão nova, ele se atualiza sozinho. A senha da conta nunca passa por ele, e é preciso ter o Minecraft Java original.
 
