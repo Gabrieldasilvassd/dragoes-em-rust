@@ -1,9 +1,13 @@
-~|3/4|Reinos gigantes|Norvendal, Solmar e Brasmonte: castelo, 40 casas, 4 parques e 68 moradores em cada um. Prontos e testados, falta entrar no servidor.
-~|3/4|Dragões novos|Fogo, gelo e raio em 12 cores. Prontos e testados, falta entrar no servidor.
-~|3/4|Cuidar e evoluir dragões|Fome, carinho, crescimento, casais, ovos, espadas e armaduras de dragão.
--||Eventos e recompensas|Desafios da semana, mais missões e prêmios para os clãs.
+~|1/4|A história de Eldravar|Capítulos para seguir se quiser, com o mundo livre desde o começo.
+~|1/4|Objetivos para guildas|Metas em grupo, níveis e prêmios para o clã.
+~|1/4|Combate aéreo|Lutar no céu montado no dragão, com fogo, gelo e raio.
+-||Casa do dragão|Um lugar seu para cuidar, alimentar e chocar ovos.
+-||Eventos da semana|Desafios com hora marcada e prêmios.
++|24/12|Servidor aberto|Primeira versão no ar. Clique em Jogar e entre.
++|24/12|Três reinos gigantes|Norvendal, Solmar e Brasmonte: castelo, 40 casas, 4 parques e 68 moradores em cada um. Use /warp.
++|24/12|Dragões novos|Fogo, gelo e raio em 12 cores, e outras raças pelo mundo.
++|24/12|Cuidar e evoluir dragões|Fome, carinho, crescimento, casais, ovos, espadas e armaduras de dragão.
 +|24/12|Entrada pelo launcher|O botão Jogar já abre o Minecraft dentro de Eldravar.
-+|24/12|Aba de atualizações|Acompanhe por aqui o que está sendo feito.
 +|24/12|Aba de shaders|Instale um shader leve com um clique e desligue quando quiser.
 +|24/12|HUD de aço e ouro|Barras, corações e janelas com cara medieval.
 +|24/12|Pedralva, a capital|Castelo, arena, porto, missões, clãs, terrenos e mercado.
