@@ -1,49 +1,39 @@
-# Isle of Berk em Rust
+# Dragões em Rust
 
-Port do mod [Isle of Berk](https://modrinth.com/mod/isle-of-berk) para o [moddedMC](https://github.com/devmogged/moddedMC-rust), um servidor de Minecraft Java 26.3 escrito em Rust.
+Dragões originais para Minecraft Java 26.3, feitos em Rust para o servidor [moddedMC](https://github.com/devmogged/moddedMC-rust).
 
-> **Em desenvolvimento.** Ainda não há nada jogável. Esta página mostra só o que já foi feito e testado.
+> **Em desenvolvimento.** Ainda não foi jogado por ninguém. Uma etapa só vira **Pronto** depois de testada no servidor.
 
-## Progresso
+## Trovaal, o dragão de tempestade
+
+![Prévia do modelo do Trovaal em quatro poses](docs/trovaal.png)
+
+*Prévia desenhada fora do jogo, com o modelo e a textura reais.*
+
+Azul e prata, chifres longos e quatro asas.
 
 | Etapa | Situação |
 | --- | --- |
-| Compilar servidor e companion | Em andamento |
-| Fúria da Noite: aparecer e andar | A fazer |
-| Fúria da Noite: domar com comida e ganhar confiança | A fazer |
-| Fúria da Noite: selar, montar e voar | A fazer |
-| Fúria da Noite: rajada de plasma | A fazer |
-| Ovos, filhotes e cruzamento | A fazer |
-| Ninhos no mundo | A fazer |
-| Outros 16 dragões | A fazer |
+| Modelo, textura e 7 animações | Feito, falta ver no jogo |
+| Ganhar confiança com bagas brilhantes | Código feito, falta testar |
+| Sela, montar, sentar e seguir | Código feito, falta testar |
+| Voar | Código feito, falta testar |
+| Soltar raio | Código feito, falta testar |
+| Aparecer sozinho no mundo | A fazer |
+| Ovos, filhotes e ninhos | A fazer |
 
-Uma etapa só vira **Pronto** depois de testada no jogo.
+### Como vai funcionar
 
-## Dragões
+- **Domar:** dê 10 bagas brilhantes.
+- **Montar:** coloque uma sela e clique com a mão vazia.
+- **Voar:** espaço sobe, Alt esquerdo desce, W vai para onde você olha.
+- **Raio:** R, a cada 3 segundos.
+- **Graveto:** senta ou volta a seguir.
 
-- [ ] Fúria da Noite
-- [ ] Fúria da Luz
-- [ ] Night Light
-- [ ] Nadder Mortal
-- [ ] Gronckle
-- [ ] Pesadelo Monstruoso
-- [ ] Zíper Arrepiante
-- [ ] Triple Stryke
-- [ ] Skrill
-- [ ] Terror Terrível
-- [ ] Speed Stinger
-- [ ] Speed Stinger líder
-- [ ] Stinger
-- [ ] Hotburple
-- [ ] Rumblehorn
-- [ ] Changewing
-- [ ] Thunderdrum
+## Compilar
 
+Copie `mods/trovaal` para a pasta `mods` do código do moddedMC e rode `scripts\pack-mod.ps1 -Crate trovaal`. O modelo é gerado por `mods/trovaal/arte/gerar.py`.
 
-## Créditos e licença
+## Licença
 
-- Isle of Berk: Ghanou Craft, Apprentice Necromancer, TooTHleZZ e Arsian (LGPL-3.0).
-- Port para Fabric 26.3 usado como referência: [jbvukovich](https://modrinth.com/mod/isle-of-berk-fabric-port) (LGPL-3.0).
-- IoB Variant Loader: Nord_Act (MIT).
-
-Este projeto usa a mesma licença, [LGPL-3.0](LICENSE). Os nomes e designs de *Como Treinar o Seu Dragão* são da DreamWorks Animation. É um projeto de fã, sem ligação com a DreamWorks, a Mojang ou a Microsoft.
+[LGPL-3.0](LICENSE). Modelo, textura e código do Trovaal são originais deste projeto, que não tem ligação com a Mojang ou a Microsoft.
