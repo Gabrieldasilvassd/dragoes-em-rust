@@ -48,7 +48,9 @@ Uma ilha de 293 × 299 blocos com castelo, vila, montanha do dragão, plantaçõ
 
 <p align="center"><img src="docs/launcher.png" alt="Launcher de Eldravar: castelo à noite, painéis escuros com as novidades e o botão Jogar"></p>
 
-O instalador ainda não está aberto para baixar.
+### [⬇ Baixar o instalador para Windows](https://github.com/Gabrieldasilvassd/dragoes-em-rust/releases/latest/download/Instalar-Eldravar.exe)
+
+É preciso ter o Minecraft Java original. O servidor ainda não está aberto ao público: por enquanto o instalador prepara o jogo com os mods, e quando o servidor abrir ele se atualiza sozinho e passa a entrar direto. O Windows pode avisar que o programa é desconhecido, porque ele não tem assinatura paga.
 
 Um instalador para Windows que deixa tudo pronto: baixa cada mod do site oficial, confere se o arquivo chegou certo, cria o perfil e abre o launcher oficial do Minecraft, que já entra no servidor. Quando sai uma versão nova, ele se atualiza sozinho. A senha da conta nunca passa por ele, e é preciso ter o Minecraft Java original.
 

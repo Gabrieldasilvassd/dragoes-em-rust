@@ -109,10 +109,10 @@ static class Pacote {
         File.WriteAllLines(reg, novos);
         diz("Preparando o jogo...", 1);
         var pv = Path.Combine(mc, "versions", Versao); Directory.CreateDirectory(pv);
-        File.WriteAllText(Path.Combine(pv, Versao + ".json"), Texto("versao.json").Replace("@ENDERECO@", Endereco));
+        File.WriteAllText(Path.Combine(pv, Versao + ".json"), Endereco == "" ? Texto("versao.json").Replace("\"--quickPlayMultiplayer\", \"@ENDERECO@\"", "") : Texto("versao.json").Replace("@ENDERECO@", Endereco));
         var op = Path.Combine(jogo, "options.txt");
         if (!File.Exists(op)) File.WriteAllText(op, "lang:pt_br\nresourcePacks:[\"vanilla\"" + string.Concat(itens.Where(i => i.Caminho.StartsWith("resourcepacks/")).Select(i => ",\"file/" + i.Caminho.Substring(14) + "\"")) + "]\n");
-        var sv = Path.Combine(jogo, "servers.dat"); if (!File.Exists(sv)) File.WriteAllBytes(sv, Servidores());
+        var sv = Path.Combine(jogo, "servers.dat"); if (Endereco != "" && !File.Exists(sv)) File.WriteAllBytes(sv, Servidores());
     }
     // Shaders oferecidos na aba: nome, começo do arquivo no pacote, explicação. O primeiro é o recomendado.
     public static readonly string[][] Shaders = { new[] { "MakeUp", "MakeUp", "Leve: luz e água bonitas" }, new[] { "Complementary", "Complementary", "Mais bonito, pede placa melhor" } };
@@ -235,7 +235,7 @@ class Janela : Form {
         var menor = new Bitmap(50, 29); using (var g = Graphics.FromImage(menor)) { g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.DrawImage(fundo, 0, 0, 50, 29); } // fundo borrado, para os painéis de vidro
         var borrado = new Bitmap(1000, 580); using (var g = Graphics.FromImage(borrado)) using (var a = new ImageAttributes()) { a.SetWrapMode(WrapMode.TileFlipXY); g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.PixelOffsetMode = PixelOffsetMode.Half; g.DrawImage(menor, new Rectangle(0, 0, 1000, 580), 0, 0, 50, 29, GraphicsUnit.Pixel, a); } vidro = new TextureBrush(borrado);
         try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { } if (!instala) Ver();
-        Shown += (s, e) => ThreadPool.QueueUserWorkItem(_ => { bool ok = Pacote.NoAr(); Na(() => { servidor = ok ? "Servidor no ar" : "Servidor fora do ar"; luz = ok ? Verde : Vermelho; }); });
+        Shown += (s, e) => ThreadPool.QueueUserWorkItem(_ => { bool ok = Pacote.NoAr(); Na(() => { servidor = ok ? "Servidor no ar" : Pacote.Endereco == "" ? "O servidor abre em breve" : "Servidor fora do ar"; luz = ok ? Verde : Pacote.Endereco == "" ? Color.Goldenrod : Vermelho; }); });
         if (!instala) Shown += (s, e) => ThreadPool.QueueUserWorkItem(_ => { var n = Pacote.Novidades(true); Na(() => novas = n); });
         if (!instala) Shown += (s, e) => { // versão nova: baixa, abre o instalador novo e sai
             ocupado = true; texto = "Procurando atualizações..."; ThreadPool.QueueUserWorkItem(_ => { var n = Pacote.BaixarNovo((t, p) => Na(() => { texto = t; parte = p; })); Na(() => { ocupado = false; if (n != null) { Process.Start(n, "--atualizar"); Close(); return; } parte = 0; texto = "Tudo em dia."; }); });
