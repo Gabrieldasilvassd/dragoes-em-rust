@@ -1,0 +1,87 @@
+# Eldravar: cada ponto clicavel e cada botao do reino, com um jogador comum.
+mods target/mods/eldravar.mmc target/mods/trovaal.mmc
+start
+wait 1
+reject Failed to|panicked|Unknown function
+botstart tester
+wait 3
+cmd op tester
+cmd gamemode creative tester
+cmd tp tester 1000.5 150 1000.5
+wait 3
+cmd execute positioned 1000 100 1000 run function eldravar:fundar
+await 60 reino de Eldravar est
+cmd deop tester
+cmd gamemode survival tester
+# quadro de missoes
+cmd tp tester 993.5 66 1082.5
+wait 2
+bot use 993 66 1080
+await 5 did: use
+wait 1
+bot click-match eldravar:missao/entregar/ 1
+await 5 Faltam
+bot cmd depositar
+await 5 guardou 20 coroas
+# banco
+cmd tp tester 1026.5 66 1079.5
+wait 2
+bot use 1026 66 1077
+wait 1
+bot click-match eldravar:sacar/ 1
+await 5 sacou 1 coroas. Saldo: 19
+# fonte dos desejos cobra uma coroa
+cmd tp tester 1000.5 66 1099.5
+wait 2
+bot use 1000 66 1097
+await 5 engole sua coroa|brilha e devolve
+# reliquia vale uma vez
+cmd tp tester 938.5 66 1109.5
+wait 2
+bot use 938 66 1107
+await 5 quia encontrada! 1 de 8
+wait 2
+bot use 938 66 1107
+await 5 tocou esta rel
+# pedra de viagem ate o porto
+cmd tp tester 1007.5 68 1080.5
+wait 2
+bot use 1007 67 1080
+wait 1
+bot click-match eldravar:warp/ porto
+await 5 Viagem em 3 segundos
+await-cmd 8 Test passed && execute if entity @a[name=tester,x=998,y=60,z=1150,dx=5,dy=12,dz=15]
+# altar chama um Trovaal
+cmd tp tester 912.5 110 1029.5
+wait 3
+bot use 912 111 1027
+await 5 trovaal: criado|Trovaal ouviu|quando
+await-cmd 5 trovaal: 1 carregado && trovaal lista
+# portao desce e sobe sozinho
+cmd tp tester 996.5 76 1023.5
+wait 2
+bot use 996 77 1025
+await-cmd 5 Test passed && execute if block 1000 77 1032 minecraft:iron_bars
+await-cmd 25 Test passed && execute if block 1000 77 1032 minecraft:air
+# fogos
+cmd tp tester 1000.5 76 1014.5
+wait 2
+bot use 1000 77 1012
+await-cmd 5 Test passed && execute if entity @e[type=minecraft:firework_rocket]
+# arena: tres ondas e premio
+cmd effect give tester minecraft:resistance 300 4
+cmd tp tester 1087.5 66 1078.5
+wait 2
+cmd clear tester eldravar:coroa
+bot use 1087 67 1076
+await-cmd 8 Test passed. Count: 5 && execute if entity @e[tag=eld_onda]
+wait 3
+cmd kill @e[tag=eld_onda]
+await-cmd 10 Test passed. Count: 6 && execute if entity @e[tag=eld_onda]
+wait 3
+cmd kill @e[tag=eld_onda]
+await-cmd 10 Test passed. Count: 8 && execute if entity @e[tag=eld_onda]
+wait 3
+cmd kill @e[tag=eld_onda]
+await-cmd 8 Found 15 matching && clear tester eldravar:coroa 0
+stop

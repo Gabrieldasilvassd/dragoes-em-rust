@@ -1,0 +1,1176 @@
+//! Regras do servidor: saldo, casas, warps, kits, VIP, clãs, terrenos, mercado e registro de blocos.
+//! Tudo mora num único registro salvo com o mundo. Trocas entre inventário e saldo são uma só
+//! transação do servidor, então uma queda no meio não cria nem some com moedas.
+use std::{
+    collections::{BTreeMap, BTreeSet, HashMap},
+    fs::OpenOptions,
+    io::{BufRead, BufReader, Write},
+    sync::{LazyLock, Mutex, MutexGuard, OnceLock, PoisonError, mpsc},
+    time::{SystemTime, UNIX_EPOCH},
+};
+
+use fastnbt::Value;
+use moddedmc_api::{
+    Command, InterfaceUnavailable, Menu, MenuButton, Player, Pos, RegistrationError, Registry,
+    commands::{self, Argument, Branch, Commands, Node},
+    containers::{self, Containers, NO_FACE},
+    content::{self, Content, ContentEvent, World, WorldExtension},
+    entities::{self, DimensionTravel, Entities, Entity},
+    interaction::{
+        self, ExplosionBlocks, Interaction, InteractionExtension, PlayerBlockAction, PlayerBlockPermission,
+        PlayerMeleeAction, PlayerMeleeDecision, PlayerMeleeKind, PreUseRay,
+    },
+    lifecycle::{self, Lifecycle},
+    mobs::{self, Mobs},
+    player_transactions::{self, ArchiveEdit, ArchiveTransfers, DurableOverflowGive, SlotEdit},
+    saved_data::{self, Key, SavedData},
+};
+use serde::{Deserialize, Serialize};
+
+type Id = String;
+type Res = Result<String, String>;
+
+const MOEDA: &str = "eldravar:coroa";
+const PRECO_TERRENO: u64 = 25;
+const ESPERA_VIAGEM: u64 = 60;
+const DIA: u64 = 86_400;
+const REGISTRO: &str = "eldravar-blocos.tsv";
+
+struct Rank {
+    nome: &'static str,
+    casas: usize,
+    terrenos: usize,
+}
+/// A posição na lista é o nível gravado na conta.
+const RANKS: [Rank; 4] = [
+    Rank { nome: "aldeao", casas: 2, terrenos: 4 },
+    Rank { nome: "escudeiro", casas: 4, terrenos: 9 },
+    Rank { nome: "cavaleiro", casas: 8, terrenos: 16 },
+    Rank { nome: "lorde", casas: 12, terrenos: 25 },
+];
+
+struct Kit {
+    nome: &'static str,
+    nivel: usize,
+    espera: u64,
+    itens: &'static [(&'static str, i32)],
+}
+const KITS: [Kit; 4] = [
+    Kit { nome: "inicial", nivel: 0, espera: DIA, itens: &[("minecraft:stone_sword", 1), ("minecraft:stone_pickaxe", 1), ("minecraft:bread", 16), ("minecraft:torch", 16)] },
+    Kit { nome: "escudeiro", nivel: 1, espera: DIA, itens: &[("minecraft:cooked_beef", 16), ("minecraft:arrow", 32)] },
+    Kit { nome: "cavaleiro", nivel: 2, espera: DIA, itens: &[("minecraft:cooked_beef", 32), ("minecraft:glow_berries", 10)] },
+    Kit { nome: "lorde", nivel: 3, espera: DIA, itens: &[("minecraft:cooked_beef", 64), ("minecraft:glow_berries", 20), ("minecraft:saddle", 1)] },
+];
+
+/// Item, quantidade e prêmio. Três por dia, iguais para todos.
+const MISSOES: [(&str, i32, u64); 12] = [
+    ("minecraft:wheat", 32, 8), ("minecraft:cod", 8, 7), ("minecraft:iron_ingot", 12, 14), ("minecraft:oak_log", 48, 7),
+    ("minecraft:bone", 16, 6), ("minecraft:gold_ingot", 6, 14), ("minecraft:coal", 32, 9), ("minecraft:leather", 10, 10),
+    ("minecraft:rotten_flesh", 24, 6), ("minecraft:diamond", 2, 35), ("minecraft:string", 16, 6), ("minecraft:salmon", 8, 8),
+];
+const RELIQUIAS: usize = 8;
+const LIVROS: [(&str, &str); 3] = [
+    ("A Fundação", "Quando a tempestade partiu o continente, três casas dividiram a última ilha firme. Pedralva foi erguida no alto para que nenhuma delas governasse sozinha."),
+    ("Os Trovaal", "Azuis como o temporal, de quatro asas e chifres longos. Não obedecem a correntes: aceitam bagas luminosas de quem sobe a montanha sem medo."),
+    ("As Oito Relíquias", "Oito vasos guardam as cinzas dos fundadores: um no ninho, um na torre roxa, um no navio, um ao pé do farol, um na arena, um no moinho e dois no castelo. Quem tocar todos será honrado."),
+];
+fn missoes_de(dia: u64) -> [usize; 3] {
+    let n = MISSOES.len();
+    let i = usize::try_from(dia).unwrap_or(0) * 5;
+    [i % n, (i + 4) % n, (i + 9) % n]
+}
+fn nome_item(id: &str) -> String {
+    id.split(':').next_back().unwrap_or(id).replace('_', " ")
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+struct Local {
+    dim: String,
+    pos: [f64; 3],
+    olhar: [f32; 2],
+}
+#[derive(Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+struct Conta {
+    nome: String,
+    coroas: u64,
+    casas: BTreeMap<String, Local>,
+    kits: BTreeMap<String, u64>,
+    vip: usize,
+    vip_ate: u64,
+    convite: Option<String>,
+    /// Dia e números das missões já entregues nele.
+    missoes: (u64, BTreeSet<usize>),
+    reliquias: BTreeSet<u8>,
+}
+#[derive(Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+struct Cla {
+    dono: Id,
+    membros: Vec<Id>,
+    cofre: u64,
+}
+/// `dono` vazio é área do servidor.
+#[derive(Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+struct Terreno {
+    dono: Option<Id>,
+    confiados: Vec<Id>,
+    cla: bool,
+    pvp: bool,
+}
+#[derive(Clone, Serialize, Deserialize)]
+struct Oferta {
+    id: u64,
+    dono: Id,
+    preco: u64,
+    item: Vec<u8>,
+}
+#[derive(Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+struct Dados {
+    contas: BTreeMap<Id, Conta>,
+    clas: BTreeMap<String, Cla>,
+    terrenos: BTreeMap<String, Terreno>,
+    warps: BTreeMap<String, Local>,
+    /// Blocos clicáveis do reino: "dimensão|x|y|z" para a ação.
+    pontos: BTreeMap<String, String>,
+    mercado: Vec<Oferta>,
+    proxima: u64,
+    /// Sobe a cada gravação: o servidor recusa uma troca cujos bytes não mudaram.
+    passo: u64,
+}
+
+impl Dados {
+    fn conta(&mut self, id: &str) -> &mut Conta {
+        self.contas.entry(id.into()).or_default()
+    }
+    fn por_nome(&self, nome: &str) -> Result<Id, String> {
+        self.contas
+            .iter()
+            .find(|(_, c)| c.nome.eq_ignore_ascii_case(nome))
+            .map(|(id, _)| id.clone())
+            .ok_or_else(|| format!("Não conheço ninguém chamado {nome}."))
+    }
+    fn nome(&self, id: &str) -> &str {
+        self.contas.get(id).map_or("desconhecido", |c| &c.nome)
+    }
+    fn nivel(&self, id: &str) -> usize {
+        self.contas.get(id).filter(|c| c.vip_ate > agora()).map_or(0, |c| c.vip.min(RANKS.len() - 1))
+    }
+    fn cla_de(&self, id: &str) -> Option<&str> {
+        self.clas.iter().find(|(_, c)| c.membros.iter().any(|m| m == id)).map(|(n, _)| n.as_str())
+    }
+    fn mesmo_cla(&self, a: &str, b: &str) -> bool {
+        self.cla_de(a).is_some_and(|c| self.cla_de(b) == Some(c))
+    }
+    fn pode(&self, chave: &str, id: &str, mexer: bool) -> bool {
+        self.terrenos.get(chave).is_none_or(|t| match &t.dono {
+            None => !mexer,
+            Some(dono) => dono == id || t.confiados.iter().any(|c| c == id) || (t.cla && self.mesmo_cla(dono, id)),
+        })
+    }
+    fn debitar(&mut self, id: &str, valor: u64) -> Result<(), String> {
+        let c = self.conta(id);
+        c.coroas = c.coroas.checked_sub(valor).ok_or_else(|| format!("Saldo insuficiente: você tem {} coroas e precisa de {valor}.", c.coroas))?;
+        Ok(())
+    }
+    fn creditar(&mut self, id: &str, valor: u64) -> Result<(), String> {
+        let c = self.conta(id);
+        c.coroas = c.coroas.checked_add(valor).ok_or("Saldo no limite.")?;
+        Ok(())
+    }
+}
+
+struct Api {
+    content: Content,
+    entities: Entities,
+    travel: DimensionTravel,
+    mobs: Mobs,
+    interaction: Interaction,
+    commands: Commands,
+    vida: Lifecycle,
+    containers: Containers,
+    saved: SavedData,
+    trocas: ArchiveTransfers,
+    dar: DurableOverflowGive,
+}
+static API: OnceLock<Api> = OnceLock::new();
+static CHAVE: OnceLock<Key> = OnceLock::new();
+/// Último valor lido ou gravado, com os bytes exatos para as transações.
+static CACHE: Mutex<Option<(Vec<u8>, Dados)>> = Mutex::new(None);
+
+struct Viagem {
+    id: [u8; 16],
+    quando: u64,
+    de: [f64; 3],
+    para: Local,
+}
+static VIAGENS: Mutex<Vec<Viagem>> = Mutex::new(Vec::new());
+static TIQUE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+fn tranca<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(PoisonError::into_inner)
+}
+fn agora() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
+}
+fn hex(id: [u8; 16]) -> Id {
+    id.iter().map(|b| format!("{b:02x}")).collect()
+}
+fn chunk(dim: &str, x: i32, z: i32) -> String {
+    format!("{dim}|{}|{}", x >> 4, z >> 4)
+}
+fn nome_valido(n: &str) -> Result<String, String> {
+    let n = n.to_lowercase();
+    if (2..=16).contains(&n.len()) && n.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') { Ok(n) } else { Err("Use de 2 a 16 letras sem acento, números ou _.".into()) }
+}
+
+/// Abre os dados. Um registro ilegível é erro: nunca é trocado por um vazio.
+fn abrir(world: World<'_>) -> Result<MutexGuard<'static, Option<(Vec<u8>, Dados)>>, String> {
+    let (api, chave) = API.get().zip(CHAVE.get()).ok_or("Sistema ainda carregando.")?;
+    let mut cache = tranca(&CACHE);
+    if cache.is_none() {
+        let lido = match api.saved.read(&world, *chave) {
+            Some(b) => {
+                let d = serde_json::from_slice(&b).map_err(|e| format!("Dados do reino ilegíveis: {e}"))?;
+                (b, d)
+            }
+            None => {
+                let d = Dados::default();
+                let b = serde_json::to_vec(&d).map_err(|e| e.to_string())?;
+                if api.saved.commit(&world, *chave, &b) != Some(true) {
+                    return Err("Não consegui gravar os dados do reino.".into());
+                }
+                (b, d)
+            }
+        };
+        *cache = Some(lido);
+    }
+    Ok(cache)
+}
+
+fn ver<T>(world: World<'_>, f: impl FnOnce(&Dados) -> T) -> Result<T, String> {
+    abrir(world)?.as_ref().map(|(_, d)| f(d)).ok_or_else(|| "Sem dados.".into())
+}
+
+/// Muda os dados e grava com `salvar(antes, depois)`. Se algo falhar, nada muda.
+fn mudar_com<T>(world: World<'_>, f: impl FnOnce(&mut Dados) -> Result<T, String>, salvar: impl FnOnce(&Api, Key, &[u8], &[u8]) -> bool) -> Result<T, String> {
+    let mut cache = abrir(world)?;
+    let (antes, dados) = cache.as_ref().ok_or("Sem dados.")?;
+    let mut novo = dados.clone();
+    let saida = f(&mut novo)?;
+    novo.passo = novo.passo.wrapping_add(1);
+    let depois = serde_json::to_vec(&novo).map_err(|e| e.to_string())?;
+    let (api, chave) = API.get().zip(CHAVE.get()).ok_or("Sistema ainda carregando.")?;
+    if !salvar(api, *chave, antes, &depois) {
+        return Err("O servidor recusou a operação e nada mudou. Tente de novo.".into());
+    }
+    *cache = Some((depois, novo));
+    Ok(saida)
+}
+fn mudar<T>(world: World<'_>, f: impl FnOnce(&mut Dados) -> Result<T, String>) -> Result<T, String> {
+    mudar_com(world, f, |api, k, _, depois| api.saved.commit(&world, k, depois) == Some(true))
+}
+/// Entrega um item junto com a mudança dos dados. O que não couber cai no chão.
+fn mudar_dando<T>(world: World<'_>, quem: Entity<'_>, item: &[u8], f: impl FnOnce(&mut Dados) -> Result<T, String>) -> Result<T, String> {
+    mudar_com(world, f, |api, k, antes, depois| api.dar.give_archive(world, quem, item, k, antes, depois))
+}
+/// Tira itens do inventário junto com a mudança dos dados.
+fn mudar_tirando<T>(world: World<'_>, quem: Entity<'_>, slots: &[SlotEdit<'_>], f: impl FnOnce(&mut Dados) -> Result<T, String>) -> Result<T, String> {
+    mudar_com(world, f, |api, k, antes, depois| {
+        api.trocas.compare(world, quem, ArchiveEdit { key: k, expected: Some(antes), replacement: depois, slots, selected: None, selected_after: None, cursor: None, item: None })
+    })
+}
+
+fn ler_item(raw: &[u8]) -> Option<(HashMap<String, Value>, String, i32)> {
+    let nbt: HashMap<String, Value> = fastnbt::from_bytes(raw).ok()?;
+    let Some(Value::String(id)) = nbt.get("id") else { return None };
+    let Some(Value::Int(n)) = nbt.get("count") else { return None };
+    let (id, n) = (id.clone(), *n);
+    Some((nbt, id, n))
+}
+fn item(id: &str, n: i32) -> Result<Vec<u8>, String> {
+    fastnbt::to_bytes(&HashMap::from([("id", Value::String(id.into())), ("count", Value::Int(n))])).map_err(|e| e.to_string())
+}
+/// Slots a alterar para tirar até `quero` unidades do item, e quantas saem.
+fn tirar(slots: &[Vec<u8>], item: &str, quero: u64) -> Result<(Vec<(u32, Vec<u8>)>, u64), String> {
+    let (mut edicoes, mut total) = (Vec::new(), 0);
+    for (i, raw) in (0u32..).zip(slots.iter().take(36)) {
+        let Some((mut nbt, id, n)) = ler_item(raw) else { continue };
+        let falta = quero - total;
+        if id != item || falta == 0 {
+            continue;
+        }
+        let tira = u64::try_from(n).unwrap_or(0).min(falta);
+        let sobra = n - i32::try_from(tira).map_err(|e| e.to_string())?;
+        nbt.insert("count".into(), Value::Int(sobra));
+        edicoes.push((i, if sobra > 0 { fastnbt::to_bytes(&nbt).map_err(|e| e.to_string())? } else { Vec::new() }));
+        total += tira;
+    }
+    Ok((edicoes, total))
+}
+
+pub fn start() -> Result<(), InterfaceUnavailable> {
+    let interaction = interaction::require()?;
+    for e in [InteractionExtension::GlobalBlockPermission, InteractionExtension::PreUseRay, InteractionExtension::ExplosionBlocks, InteractionExtension::PlayerMeleeAdmission] {
+        interaction.require_extension(e)?;
+    }
+    let content = content::require()?;
+    content.require_extension(WorldExtension::DescribeState)?;
+    let commands = commands::require()?;
+    commands.require_tree()?;
+    let _ = API.set(Api {
+        content,
+        entities: entities::require()?,
+        travel: entities::require_dimension_travel()?,
+        mobs: mobs::require()?,
+        interaction,
+        commands,
+        vida: lifecycle::require()?.require_player_join()?,
+        containers: containers::require()?,
+        saved: saved_data::require()?,
+        trocas: player_transactions::require_archive_transfers()?,
+        dar: player_transactions::require_durable_overflow_give()?,
+    });
+    Ok(())
+}
+
+/// Raiz, descrição e formas de uso. `<x>` é texto, `#x` é número, `!` no início pede operador.
+const COMANDOS: [(&str, &str, &[&str]); 20] = [
+    ("menu", "Abre o menu de Eldravar", &[""]),
+    ("saldo", "Mostra suas coroas guardadas", &[""]),
+    ("ricos", "As maiores fortunas", &[""]),
+    ("pagar", "Envia coroas do seu saldo", &["<jogador> #valor"]),
+    ("depositar", "Guarda as moedas do inventário", &["", "#valor"]),
+    ("sacar", "Transforma saldo em moedas", &["#valor"]),
+    ("casa", "Viaja para uma casa sua", &["", "<nome>"]),
+    ("casas", "Lista suas casas", &[""]),
+    ("marcarcasa", "Marca uma casa onde você está", &["", "<nome>"]),
+    ("apagarcasa", "Apaga uma casa", &["<nome>"]),
+    ("spawn", "Viaja para Pedralva", &[""]),
+    ("warp", "Viaja para um lugar público", &["", "<nome>"]),
+    ("marcarwarp", "Cria um lugar público", &["!<nome>"]),
+    ("kit", "Recebe um kit", &["", "<nome>"]),
+    ("vip", "Mostra ou concede VIP", &["", "!dar <jogador> <rank> #dias"]),
+    ("cla", "Clãs", &["", "criar <nome>", "convidar <jogador>", "entrar", "sair", "expulsar <jogador>", "depositar #valor", "sacar #valor"]),
+    ("terreno", "Proteção de terreno", &["", "comprar", "liberar", "confiar <jogador>", "cla", "!proteger #raio", "!arena #raio"]),
+    ("missao", "Missões do dia", &["", "entregar #numero"]),
+    ("ponto", "Marca um bloco clicável do reino", &["!<acao>"]),
+    ("mercado", "Mercado dos jogadores", &["", "vender #preco", "comprar #numero", "retirar #numero"]),
+];
+
+pub fn register(reg: &mut Registry<'_>) -> Result<(), RegistrationError> {
+    let api = API.get().ok_or(RegistrationError::InvalidDefinition)?;
+    let _ = CHAVE.set(api.saved.register(reg, "reino")?);
+    for (tag, (raiz, descricao, formas)) in (0u64..).zip(COMANDOS.iter()) {
+        let mut nos: Vec<Branch<'_>> = Vec::new();
+        for forma in formas.iter() {
+            let (op_level, forma) = forma.strip_prefix('!').map_or((0, *forma), |f| (2, f));
+            let mut pai = None;
+            for (i, parte) in forma.split_whitespace().enumerate() {
+                let (name, argument) = if let Some(n) = parte.strip_prefix('#') {
+                    (n, Argument::Integer { min: 1, max: 1_000_000_000 })
+                } else if let Some(n) = parte.strip_prefix('<') {
+                    (n.trim_end_matches('>'), Argument::Word)
+                } else {
+                    (parte, Argument::Literal)
+                };
+                let ultimo = i + 1 == forma.split_whitespace().count();
+                nos.push(Branch { node: Node { parent: pai, name, argument, tag: ultimo.then_some(tag) }, op_level });
+                pai = u32::try_from(nos.len() - 1).ok();
+            }
+        }
+        api.commands.add_tree(reg, raiz, descricao, 0, formas.contains(&"").then_some(tag), &nos)?;
+    }
+    api.commands.add_tree(reg, "registro", "Últimas mudanças de blocos por perto", 2, Some(REGISTRO_TAG), &[])?;
+    api.interaction.on_global_block_permission(reg, bloco)?;
+    api.interaction.on_pre_use_ray(reg, usar)?;
+    api.interaction.on_explosion_blocks(reg, explosao)?;
+    api.interaction.on_player_melee_action(reg, golpe)?;
+    api.vida.on_player_join(reg, |world, player, uuid| {
+        if let Err(e) = conhecer(world, player, &hex(uuid)) {
+            moddedmc_api::warn(&e);
+        }
+    })?;
+    api.content.on_tick(reg, tique)
+}
+const REGISTRO_TAG: u64 = 1000;
+
+struct Quem<'a> {
+    player: Player<'a>,
+    corpo: Entity<'a>,
+    uuid: [u8; 16],
+    id: Id,
+}
+
+pub fn command(tag: u64, cmd: &Command<'_>) -> i32 {
+    let Some(api) = API.get() else { return 0 };
+    let Some(world) = api.content.command_world(cmd) else { return 0 };
+    let raiz = usize::try_from(tag).ok().and_then(|t| COMANDOS.get(t)).map_or("registro", |c| c.0);
+    let palavras: Vec<&str> = cmd.input.trim_start_matches('/').split_whitespace().collect();
+    // Dentro de `execute`, a linha inteira chega aqui: o comando começa depois do último `run`.
+    let inicio = if palavras.first() == Some(&raiz) { 0 } else { palavras.windows(2).rposition(|p| p[0] == "run" && p[1] == raiz).map_or(0, |i| i + 1) };
+    let so_raiz = [raiz];
+    let args = palavras.get(inicio..).filter(|a| a.first() == Some(&raiz)).unwrap_or(&so_raiz);
+    // O servidor informa (inclinação, giro); aqui tudo é (giro, inclinação).
+    let origem = api.commands.origin(cmd).map(|(p, [inclinacao, giro])| (p, [giro, inclinacao]));
+    let r = match cmd.player {
+        Some(p) => como_jogador(p, args, origem),
+        None => executar(world, None, origem, args),
+    };
+    let (texto, ok) = r.map_or_else(|e| (e, 0), |t| (t, 1));
+    if !texto.is_empty() {
+        cmd.reply(&texto);
+    }
+    ok
+}
+
+/// Os cliques vêm do cliente e podem ser forjados: passam pelas mesmas checagens dos comandos.
+pub fn menu_click(player: Player<'_>, acao: &str) {
+    let Some(acao) = acao.strip_prefix("eldravar:") else { return };
+    let args: Vec<&str> = acao.split('/').collect();
+    if !COMANDOS.iter().any(|c| Some(&c.0) == args.first()) {
+        return;
+    }
+    match como_jogador(player, &args, None) {
+        Ok(t) | Err(t) if !t.is_empty() => player.send_message(&t),
+        _ => {}
+    }
+}
+
+fn como_jogador(player: Player<'_>, args: &[&str], origem: Option<([f64; 3], [f32; 2])>) -> Res {
+    player.with_entity_context(|world, corpo| agir(world, player, corpo, args, origem)).unwrap_or_else(|| Err("Jogador indisponível.".into()))
+}
+
+fn agir(world: World<'_>, player: Player<'_>, corpo: Entity<'_>, args: &[&str], origem: Option<([f64; 3], [f32; 2])>) -> Res {
+    let uuid = API.get().and_then(|a| a.mobs.uuid(corpo)).ok_or("Jogador sem identidade.")?;
+    let quem = Quem { player, corpo, uuid, id: hex(uuid) };
+    conhecer(world, player, &quem.id)?;
+    let p = player.position();
+    executar(world, Some(&quem), origem.or(Some(([p.x, p.y, p.z], [p.yaw, p.pitch]))), args)
+}
+
+fn conhecer(world: World<'_>, player: Player<'_>, id: &str) -> Result<(), String> {
+    let nome = player.name();
+    if ver(world, |d| d.contas.get(id).is_some_and(|c| c.nome == nome))? {
+        return Ok(());
+    }
+    mudar(world, |d| {
+        d.conta(id).nome = nome.into();
+        Ok(())
+    })
+}
+
+fn numero(args: &[&str], i: usize) -> Result<u64, String> {
+    args.get(i).and_then(|a| a.parse().ok()).filter(|n| (1..=1_000_000_000).contains(n)).ok_or_else(|| "Informe um número maior que zero.".into())
+}
+fn palavra<'a>(args: &[&'a str], i: usize) -> Result<&'a str, String> {
+    args.get(i).copied().ok_or_else(|| "Falta um nome.".into())
+}
+
+#[allow(clippy::too_many_lines)]
+fn executar(world: World<'_>, quem: Option<&Quem<'_>>, origem: Option<([f64; 3], [f32; 2])>, args: &[&str]) -> Res {
+    let dim = world.dimension_id().ok_or("Dimensão desconhecida.")?;
+    let raiz = palavra(args, 0)?;
+    let sub = args.get(1).copied().unwrap_or("");
+    let operador = quem.is_none_or(|q| q.player.permission_level().is_some_and(|n| n >= 2));
+    let (pos, olhar) = origem.ok_or("Sem posição.")?;
+    #[allow(clippy::cast_possible_truncation)]
+    let (bx, bz) = (pos[0].floor() as i32, pos[2].floor() as i32);
+    let aqui = chunk(dim, bx, bz);
+    let local = Local { dim: dim.into(), pos, olhar };
+
+    match (raiz, sub) {
+        ("vip", "dar") | ("terreno", "proteger" | "arena") | ("marcarwarp" | "registro" | "ponto", _) if !operador => return Err("Só operadores podem usar isto.".into()),
+        ("vip", "dar") => {
+            let (nome, rank, dias) = (palavra(args, 2)?, palavra(args, 3)?, numero(args, 4)?.min(3650));
+            let nivel = RANKS.iter().position(|r| r.nome == rank).ok_or("Ranks: aldeao, escudeiro, cavaleiro, lorde.")?;
+            return mudar(world, |d| {
+                let id = d.por_nome(nome)?;
+                let c = d.conta(&id);
+                (c.vip, c.vip_ate) = (nivel, agora() + dias * DIA);
+                Ok(format!("{} agora é {rank} por {dias} dias.", c.nome))
+            });
+        }
+        ("terreno", "proteger" | "arena") => {
+            let raio = i32::try_from(numero(args, 2)?.min(16)).unwrap_or(1) - 1;
+            return mudar(world, |d| {
+                for dx in -raio..=raio {
+                    for dz in -raio..=raio {
+                        let k = chunk(dim, bx + dx * 16, bz + dz * 16);
+                        if d.terrenos.get(&k).is_some_and(|t| t.dono.is_some()) {
+                            return Err("Há terreno de jogador nessa área.".into());
+                        }
+                        d.terrenos.insert(k, Terreno { pvp: sub == "arena", ..Terreno::default() });
+                    }
+                }
+                Ok(format!("Área do servidor protegida: {} terrenos.", (raio * 2 + 1).pow(2)))
+            });
+        }
+        ("marcarwarp", n) => {
+            let n = nome_valido(n)?;
+            return mudar(world, |d| {
+                d.warps.insert(n.clone(), local);
+                Ok(format!("Lugar público {n} marcado."))
+            });
+        }
+        ("ponto", "limpar") => {
+            return mudar(world, |d| {
+                d.pontos.clear();
+                Ok("Pontos apagados.".into())
+            });
+        }
+        ("ponto", acao) => {
+            #[allow(clippy::cast_possible_truncation)]
+            let k = format!("{dim}|{bx}|{}|{bz}", pos[1].floor() as i32);
+            return mudar(world, |d| {
+                d.pontos.insert(k, acao.into());
+                Ok(format!("Ponto {acao} marcado."))
+            });
+        }
+        ("registro", _) => return ler_registro(dim, bx, bz),
+        _ => {}
+    }
+
+    let q = quem.ok_or("Este comando é só para jogadores.")?;
+    let api = API.get().ok_or("Sistema ainda carregando.")?;
+    let eu = q.id.as_str();
+    match (raiz, sub) {
+        ("menu", _) => {
+            let (coroas, rank, cla) = ver(world, |d| (d.contas.get(eu).map_or(0, |c| c.coroas), RANKS[d.nivel(eu)].nome, d.cla_de(eu).unwrap_or("nenhum").to_string()))?;
+            mostrar(q, "Eldravar", format!("Saldo: {coroas} coroas\nRank: {rank}\nClã: {cla}"), &[("Ir para Pedralva", "spawn"), ("Minha casa", "casa"), ("Marcar casa aqui", "marcarcasa"), ("Lugares públicos", "warp"), ("Missões do dia", "missao"), ("Mercado", "mercado"), ("Kits", "kit"), ("Meu clã", "cla"), ("Este terreno", "terreno"), ("Guardar moedas", "depositar"), ("Mais ricos", "ricos")].map(|(a, b)| (a.into(), b.into())))
+        }
+        ("saldo", _) => ver(world, |d| format!("Você tem {} coroas guardadas.", d.contas.get(eu).map_or(0, |c| c.coroas))),
+        ("ricos", _) => ver(world, |d| {
+            let mut v: Vec<_> = d.contas.values().map(|c| (c.coroas, &c.nome)).collect();
+            v.sort_by(|a, b| b.cmp(a));
+            v.iter().take(10).enumerate().map(|(i, (n, nome))| format!("{}. {nome}: {n}", i + 1)).collect::<Vec<_>>().join("\n")
+        }),
+        ("pagar", nome) => {
+            let valor = numero(args, 2)?;
+            let (para, texto) = mudar(world, |d| {
+                let para = d.por_nome(nome)?;
+                if para == eu {
+                    return Err("Você não pode pagar a si.".into());
+                }
+                d.debitar(eu, valor)?;
+                d.creditar(&para, valor)?;
+                let texto = format!("Você pagou {valor} coroas a {}.", d.nome(&para));
+                Ok((para, texto))
+            })?;
+            avisar(world, &para, &format!("{} enviou {valor} coroas para você.", q.player.name()));
+            Ok(texto)
+        }
+        ("depositar", _) => {
+            let quero = if sub.is_empty() { u64::MAX } else { numero(args, 1)? };
+            let foto = api.trocas.snapshot(q.corpo).ok_or("Inventário ocupado. Tente de novo.")?;
+            let (edicoes, total) = tirar(&foto.slots, MOEDA, quero)?;
+            if total == 0 || (quero != u64::MAX && total < quero) {
+                return Err(format!("Você só tem {total} moedas no inventário."));
+            }
+            let slots: Vec<_> = edicoes.iter().map(|(i, novo)| SlotEdit { slot: *i, expected: &foto.slots[*i as usize], replacement: novo }).collect();
+            mudar_tirando(world, q.corpo, &slots, |d| {
+                d.creditar(eu, total)?;
+                Ok(format!("Você guardou {total} coroas. Saldo: {}.", d.conta(eu).coroas))
+            })
+        }
+        ("sacar", _) => {
+            let valor = numero(args, 1)?;
+            if valor > 64 {
+                return Err("Saque até 64 coroas por vez.".into());
+            }
+            let pilha = item(MOEDA, i32::try_from(valor).map_err(|e| e.to_string())?)?;
+            mudar_dando(world, q.corpo, &pilha, |d| {
+                d.debitar(eu, valor)?;
+                Ok(format!("Você sacou {valor} coroas. Saldo: {}.", d.conta(eu).coroas))
+            })
+        }
+        ("casas", _) => ver(world, |d| {
+            let nomes: Vec<_> = d.contas.get(eu).map(|c| c.casas.keys().cloned().collect()).unwrap_or_default();
+            format!("Casas ({} de {}): {}", nomes.len(), RANKS[d.nivel(eu)].casas, nomes.join(", "))
+        }),
+        ("marcarcasa", n) => {
+            let n = nome_valido(if n.is_empty() { "casa" } else { n })?;
+            mudar(world, |d| {
+                let limite = RANKS[d.nivel(eu)].casas;
+                let c = d.conta(eu);
+                if c.casas.len() >= limite && !c.casas.contains_key(&n) {
+                    return Err(format!("Você já tem {limite} casas, o limite do seu rank."));
+                }
+                c.casas.insert(n.clone(), local);
+                Ok(format!("Casa {n} marcada."))
+            })
+        }
+        ("apagarcasa", n) => mudar(world, |d| d.conta(eu).casas.remove(&n.to_lowercase()).map(|_| format!("Casa {n} apagada.")).ok_or_else(|| "Você não tem essa casa.".into())),
+        ("casa", n) => {
+            let n = if n.is_empty() { "casa".into() } else { n.to_lowercase() };
+            let l = ver(world, |d| d.contas.get(eu).and_then(|c| c.casas.get(&n).cloned()))?.ok_or("Você não tem essa casa. Use /marcarcasa.")?;
+            viajar(q, pos, l)
+        }
+        ("warp", "") => {
+            let v = ver(world, |d| d.warps.keys().map(|w| (w.clone(), format!("warp/{w}"))).collect::<Vec<_>>())?;
+            mostrar(q, "Lugares públicos", "Escolha para onde ir.".into(), &v)
+        }
+        ("spawn" | "warp", n) => {
+            let n = if raiz == "spawn" { "spawn".into() } else { n.to_lowercase() };
+            let l = ver(world, |d| d.warps.get(&n).cloned())?.ok_or("Esse lugar ainda não foi marcado.")?;
+            viajar(q, pos, l)
+        }
+        ("kit", "") => {
+            let nivel = ver(world, |d| d.nivel(eu))?;
+            let v: Vec<_> = KITS.iter().filter(|k| k.nivel <= nivel).map(|k| (k.nome.to_string(), format!("kit/{}", k.nome))).collect();
+            mostrar(q, "Kits", "Cada kit pode ser pego uma vez por dia.".into(), &v)
+        }
+        ("kit", n) => {
+            let kit = KITS.iter().find(|k| k.nome == n).ok_or("Esse kit não existe.")?;
+            let (primeiro, resto) = kit.itens.split_first().ok_or("Kit vazio.")?;
+            let texto = mudar_dando(world, q.corpo, &item(primeiro.0, primeiro.1)?, |d| {
+                if d.nivel(eu) < kit.nivel {
+                    return Err(format!("O kit {n} pede o rank {}.", RANKS[kit.nivel].nome));
+                }
+                let livre = d.conta(eu).kits.get(n).copied().unwrap_or(0);
+                if livre > agora() {
+                    return Err(format!("Espere mais {} minutos por esse kit.", (livre - agora()).div_ceil(60)));
+                }
+                d.conta(eu).kits.insert(n.into(), agora() + kit.espera);
+                Ok(format!("Kit {n} recebido."))
+            })?;
+            // ponytail: o resto não está na mesma transação; numa queda aqui, faltam itens, nunca sobram.
+            for (id, n) in resto {
+                mudar_dando(world, q.corpo, &item(id, *n)?, |_| Ok(()))?;
+            }
+            Ok(texto)
+        }
+        ("vip", _) => ver(world, |d| {
+            let r = &RANKS[d.nivel(eu)];
+            let dias = d.contas.get(eu).map_or(0, |c| c.vip_ate.saturating_sub(agora()).div_ceil(DIA));
+            format!("Rank {}: {} casas e {} terrenos. Dias restantes: {dias}.", r.nome, r.casas, r.terrenos)
+        }),
+        ("banco", _) => {
+            let n = ver(world, |d| d.contas.get(eu).map_or(0, |c| c.coroas))?;
+            mostrar(q, "Banco de Pedralva", format!("Saldo: {n} coroas"), &[("Guardar tudo", "depositar"), ("Sacar 1", "sacar/1"), ("Sacar 10", "sacar/10"), ("Sacar 64", "sacar/64")].map(|(a, b)| (a.into(), b.into())))
+        }
+        ("missao", "entregar") => {
+            let n = usize::try_from(numero(args, 2)?).unwrap_or(0) - 1;
+            let hoje = agora() / DIA;
+            let (id, quero, premio) = *missoes_de(hoje).get(n).and_then(|m| MISSOES.get(*m)).ok_or("Escolha a missão 1, 2 ou 3.")?;
+            let quero = quero.unsigned_abs().into();
+            let foto = api.trocas.snapshot(q.corpo).ok_or("Inventário ocupado. Tente de novo.")?;
+            let (edicoes, total) = tirar(&foto.slots, id, quero)?;
+            if total < quero {
+                return Err(format!("Faltam {} de {}.", quero - total, nome_item(id)));
+            }
+            let slots: Vec<_> = edicoes.iter().map(|(i, novo)| SlotEdit { slot: *i, expected: &foto.slots[*i as usize], replacement: novo }).collect();
+            mudar_tirando(world, q.corpo, &slots, |d| {
+                let c = d.conta(eu);
+                if c.missoes.0 != hoje {
+                    c.missoes = (hoje, BTreeSet::new());
+                }
+                if !c.missoes.1.insert(n) {
+                    return Err("Você já entregou essa missão hoje.".into());
+                }
+                d.creditar(eu, premio)?;
+                Ok(format!("Missão cumprida! Você recebeu {premio} coroas."))
+            })
+        }
+        ("missao", _) => {
+            let hoje = agora() / DIA;
+            let feitas = ver(world, |d| d.contas.get(eu).filter(|c| c.missoes.0 == hoje).map(|c| c.missoes.1.clone()).unwrap_or_default())?;
+            let v: Vec<_> = missoes_de(hoje).iter().enumerate().filter(|(i, _)| !feitas.contains(i)).map(|(i, m)| {
+                let (id, n, premio) = MISSOES[*m];
+                (format!("{n} {}: {premio} coroas", nome_item(id)), format!("missao/entregar/{}", i + 1))
+            }).collect();
+            mostrar(q, "Quadro de missões", format!("Leve os itens no inventário e escolha a missão. Feitas hoje: {} de 3.", feitas.len()), &v)
+        }
+        ("poco", _) => {
+            let sorte = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.subsec_micros() / 7 % 100);
+            let premio = match sorte { 0..55 => 0, 55..80 => 1, 80..94 => 3, _ => 5 };
+            mudar(world, |d| {
+                d.debitar(eu, 1)?;
+                d.creditar(eu, premio)?;
+                Ok(if premio == 0 { "A água engole sua coroa em silêncio.".into() } else { format!("A água brilha e devolve {premio} coroas!") })
+            })
+        }
+        ("reliquia", n) => {
+            let n: u8 = n.parse().map_err(|_| "Relíquia desconhecida.")?;
+            mudar(world, |d| {
+                let c = d.conta(eu);
+                if !c.reliquias.insert(n) {
+                    return Err(format!("Você já tocou esta relíquia. Achadas: {} de {RELIQUIAS}.", c.reliquias.len()));
+                }
+                let achadas = c.reliquias.len();
+                if achadas == RELIQUIAS {
+                    d.creditar(eu, 100)?;
+                    return Ok("Você achou as oito relíquias de Eldravar e recebeu 100 coroas!".into());
+                }
+                Ok(format!("Relíquia encontrada! {achadas} de {RELIQUIAS}."))
+            })
+        }
+        ("livro", n) => {
+            let (titulo, texto) = n.parse::<usize>().ok().and_then(|n| LIVROS.get(n.wrapping_sub(1))).ok_or("Livro em branco.")?;
+            mostrar(q, titulo, (*texto).into(), &[("Menu do reino".into(), "menu".into())])
+        }
+        ("cla", _) => cla(world, q, sub, args),
+        ("terreno", _) => terreno(world, q, sub, args, &aqui),
+        ("mercado", _) => mercado(world, q, api, sub, args),
+        _ => Err("Comando desconhecido.".into()),
+    }
+}
+
+fn cla(world: World<'_>, q: &Quem<'_>, sub: &str, args: &[&str]) -> Res {
+    let eu = q.id.as_str();
+    const SEM: &str = "Você não está em um clã.";
+    match sub {
+        "" => ver(world, |d| {
+            d.cla_de(eu).and_then(|n| d.clas.get(n).map(|c| (n, c))).map_or_else(
+                || "Você não está em um clã. Use /cla criar <nome>.".to_string(),
+                |(n, c)| format!("Clã {n}, líder {}, cofre com {} coroas. Membros: {}", d.nome(&c.dono), c.cofre, c.membros.iter().map(|m| d.nome(m)).collect::<Vec<_>>().join(", ")),
+            )
+        }),
+        "convidar" => {
+            let nome = palavra(args, 2)?;
+            let (para, cla) = mudar(world, |d| {
+                let cla = d.cla_de(eu).ok_or(SEM)?.to_string();
+                if d.clas.get(&cla).is_none_or(|c| c.dono != eu) {
+                    return Err("Só o líder convida.".into());
+                }
+                let para = d.por_nome(nome)?;
+                if d.cla_de(&para).is_some() {
+                    return Err("Essa pessoa já tem clã.".into());
+                }
+                d.conta(&para).convite = Some(cla.clone());
+                Ok((para, cla))
+            })?;
+            avisar(world, &para, &format!("Convite para o clã {cla}. Use /cla entrar para aceitar."));
+            Ok(format!("Convite enviado a {nome}."))
+        }
+        _ => mudar(world, |d| {
+            let meu = d.cla_de(eu).map(String::from);
+            match sub {
+                "criar" => {
+                    let n = nome_valido(palavra(args, 2)?)?;
+                    if meu.is_some() {
+                        return Err("Saia do seu clã antes.".into());
+                    }
+                    if d.clas.contains_key(&n) {
+                        return Err("Já existe um clã com esse nome.".into());
+                    }
+                    d.clas.insert(n.clone(), Cla { dono: eu.into(), membros: vec![eu.into()], cofre: 0 });
+                    Ok(format!("Clã {n} fundado."))
+                }
+                "entrar" => {
+                    if meu.is_some() {
+                        return Err("Saia do seu clã antes.".into());
+                    }
+                    let n = d.conta(eu).convite.take().ok_or("Você não tem convite.")?;
+                    d.clas.get_mut(&n).ok_or("Esse clã acabou.")?.membros.push(eu.into());
+                    Ok(format!("Você entrou no clã {n}."))
+                }
+                "sair" => {
+                    let n = meu.ok_or(SEM)?;
+                    let c = d.clas.get_mut(&n).ok_or(SEM)?;
+                    if c.dono == eu && c.membros.len() > 1 {
+                        return Err("O líder só sai quando for a última pessoa do clã.".into());
+                    }
+                    c.membros.retain(|m| m != eu);
+                    if c.membros.is_empty() {
+                        let cofre = c.cofre;
+                        d.clas.remove(&n);
+                        d.creditar(eu, cofre)?;
+                        return Ok(format!("Clã {n} encerrado. O cofre voltou para você: {cofre} coroas."));
+                    }
+                    Ok(format!("Você saiu do clã {n}."))
+                }
+                "expulsar" => {
+                    let alvo = d.por_nome(palavra(args, 2)?)?;
+                    let c = d.clas.get_mut(&meu.ok_or(SEM)?).ok_or(SEM)?;
+                    if c.dono != eu || alvo == eu || !c.membros.contains(&alvo) {
+                        return Err("Só o líder expulsa, e só quem é membro.".into());
+                    }
+                    c.membros.retain(|m| *m != alvo);
+                    Ok("Membro expulso.".into())
+                }
+                "depositar" | "sacar" => {
+                    let (valor, n) = (numero(args, 2)?, meu.ok_or(SEM)?);
+                    if sub == "depositar" {
+                        d.debitar(eu, valor)?;
+                    }
+                    let c = d.clas.get_mut(&n).ok_or(SEM)?;
+                    if sub == "depositar" {
+                        c.cofre = c.cofre.checked_add(valor).ok_or("Cofre no limite.")?;
+                    } else if c.dono == eu {
+                        c.cofre = c.cofre.checked_sub(valor).ok_or("O cofre não tem isso tudo.")?;
+                    } else {
+                        return Err("Só o líder saca do cofre.".into());
+                    }
+                    let cofre = c.cofre;
+                    if sub == "sacar" {
+                        d.creditar(eu, valor)?;
+                    }
+                    Ok(format!("Cofre do clã: {cofre} coroas."))
+                }
+                _ => Err("Opção de clã desconhecida.".into()),
+            }
+        }),
+    }
+}
+
+fn terreno(world: World<'_>, q: &Quem<'_>, sub: &str, args: &[&str], aqui: &str) -> Res {
+    let eu = q.id.as_str();
+    match sub {
+        "" => ver(world, |d| match d.terrenos.get(aqui) {
+            None => format!("Terreno livre. /terreno comprar custa {PRECO_TERRENO} coroas do saldo e protege este quadrado de 16 por 16."),
+            Some(Terreno { dono: None, pvp, .. }) => format!("Área do servidor. Combate {}.", if *pvp { "liberado" } else { "proibido" }),
+            Some(t) => format!("Terreno de {}. Confiança: {}. Clã: {}.", t.dono.as_deref().map_or("", |x| d.nome(x)), t.confiados.iter().map(|c| d.nome(c)).collect::<Vec<_>>().join(", "), if t.cla { "sim" } else { "não" }),
+        }),
+        "comprar" => mudar(world, |d| {
+            if d.terrenos.contains_key(aqui) {
+                return Err("Este terreno já tem dono.".into());
+            }
+            let (tenho, limite) = (d.terrenos.values().filter(|t| t.dono.as_deref() == Some(eu)).count(), RANKS[d.nivel(eu)].terrenos);
+            if tenho >= limite {
+                return Err(format!("Você já tem {limite} terrenos, o limite do seu rank."));
+            }
+            d.debitar(eu, PRECO_TERRENO)?;
+            d.terrenos.insert(aqui.into(), Terreno { dono: Some(eu.into()), ..Terreno::default() });
+            Ok(format!("Terreno comprado ({} de {limite}).", tenho + 1))
+        }),
+        _ => mudar(world, |d| {
+            if d.terrenos.get(aqui).is_none_or(|t| t.dono.as_deref() != Some(eu)) {
+                return Err("Este terreno não é seu.".into());
+            }
+            let alvo = if sub == "confiar" { Some(d.por_nome(palavra(args, 2)?)?) } else { None };
+            let t = d.terrenos.get_mut(aqui).ok_or("Terreno sumiu.")?;
+            match (sub, alvo) {
+                ("liberar", _) => {
+                    d.terrenos.remove(aqui);
+                    d.creditar(eu, PRECO_TERRENO / 2)?;
+                    Ok(format!("Terreno liberado. Você recebeu {} coroas de volta.", PRECO_TERRENO / 2))
+                }
+                ("cla", _) => {
+                    t.cla = !t.cla;
+                    Ok(format!("Acesso do clã: {}.", if t.cla { "ligado" } else { "desligado" }))
+                }
+                ("confiar", Some(a)) if t.confiados.contains(&a) => {
+                    t.confiados.retain(|c| *c != a);
+                    Ok("Confiança removida.".into())
+                }
+                ("confiar", Some(a)) => {
+                    t.confiados.push(a);
+                    Ok("Agora essa pessoa pode usar este terreno.".into())
+                }
+                _ => Err("Opção de terreno desconhecida.".into()),
+            }
+        }),
+    }
+}
+
+fn mercado(world: World<'_>, q: &Quem<'_>, api: &Api, sub: &str, args: &[&str]) -> Res {
+    let eu = q.id.as_str();
+    match sub {
+        "" => {
+            // ponytail: mostra as 40 mais novas; paginar quando o mercado passar disso.
+            let v = ver(world, |d| {
+                d.mercado.iter().rev().take(40).filter_map(|o| {
+                    let (_, id, n) = ler_item(&o.item)?;
+                    let nome = id.split(':').next_back().unwrap_or(&id).replace('_', " ");
+                    let acao = if o.dono == eu { "retirar" } else { "comprar" };
+                    Some((format!("{n}x {nome}, {} coroas, {}", o.preco, if o.dono == eu { "retirar" } else { d.nome(&o.dono) }), format!("mercado/{acao}/{}", o.id)))
+                }).collect::<Vec<_>>()
+            })?;
+            mostrar(q, "Mercado", "Para vender, segure o item e use /mercado vender <preço>. O pagamento sai do saldo.".into(), &v)
+        }
+        "vender" => {
+            let preco = numero(args, 2)?;
+            let foto = api.trocas.snapshot(q.corpo).ok_or("Inventário ocupado. Tente de novo.")?;
+            let mao = &foto.slots[usize::from(foto.selected)];
+            if mao.is_empty() {
+                return Err("Segure o item que quer vender.".into());
+            }
+            mudar_tirando(world, q.corpo, &[SlotEdit { slot: u32::from(foto.selected), expected: mao, replacement: &[] }], |d| {
+                if d.mercado.iter().filter(|o| o.dono == eu).count() >= 10 {
+                    return Err("Você já tem 10 ofertas abertas.".into());
+                }
+                d.proxima += 1;
+                d.mercado.push(Oferta { id: d.proxima, dono: eu.into(), preco, item: mao.clone() });
+                Ok(format!("Oferta {} aberta por {preco} coroas.", d.proxima))
+            })
+        }
+        "comprar" | "retirar" => {
+            let n = numero(args, 2)?;
+            const SUMIU: &str = "Essa oferta não existe mais.";
+            let o = ver(world, |d| d.mercado.iter().find(|o| o.id == n).cloned())?.ok_or(SUMIU)?;
+            if (o.dono == eu) != (sub == "retirar") {
+                return Err(if sub == "retirar" { "Essa oferta não é sua." } else { "Essa oferta é sua: use retirar." }.into());
+            }
+            let texto = mudar_dando(world, q.corpo, &o.item, |d| {
+                let i = d.mercado.iter().position(|x| x.id == n).ok_or(SUMIU)?;
+                d.mercado.remove(i);
+                if sub == "retirar" {
+                    return Ok("Oferta retirada.".to_string());
+                }
+                d.debitar(eu, o.preco)?;
+                d.creditar(&o.dono, o.preco)?;
+                Ok(format!("Compra feita por {} coroas.", o.preco))
+            })?;
+            if sub == "comprar" {
+                avisar(world, &o.dono, &format!("{} comprou sua oferta por {} coroas.", q.player.name(), o.preco));
+            }
+            Ok(texto)
+        }
+        _ => Err("Opção de mercado desconhecida.".into()),
+    }
+}
+
+fn mostrar(q: &Quem<'_>, titulo: &str, corpo: String, botoes: &[(String, String)]) -> Res {
+    if botoes.is_empty() {
+        return Ok(format!("{titulo}: nada por aqui ainda. {corpo}"));
+    }
+    let buttons = botoes.iter().map(|(label, acao)| MenuButton { label: label.clone(), tooltip: String::new(), action: format!("eldravar:{acao}") }).collect();
+    q.player.show_menu(&Menu { title: titulo.into(), body: corpo, buttons });
+    Ok(String::new())
+}
+
+/// ponytail: só alcança quem está na mesma dimensão; os outros veem no saldo ou no /cla.
+fn avisar(world: World<'_>, id: &str, texto: &str) {
+    let Some(api) = API.get() else { return };
+    let mut uuid = [0; 16];
+    for (i, b) in uuid.iter_mut().enumerate() {
+        *b = id.get(i * 2..i * 2 + 2).and_then(|h| u8::from_str_radix(h, 16).ok()).unwrap_or(0);
+    }
+    if let Some(n) = api.mobs.by_uuid(world, &uuid) {
+        api.entities.with_entity(world, n, |e| api.mobs.message(e, texto, false));
+    }
+}
+
+fn viajar(q: &Quem<'_>, de: [f64; 3], para: Local) -> Res {
+    let quando = TIQUE.load(std::sync::atomic::Ordering::Relaxed) + ESPERA_VIAGEM;
+    let mut v = tranca(&VIAGENS);
+    v.retain(|x| x.id != q.uuid);
+    v.push(Viagem { id: q.uuid, quando, de, para });
+    Ok("Viagem em 3 segundos. Não se mova.".into())
+}
+
+fn tique(world: World<'_>, tick: u64, _: &[ContentEvent]) {
+    TIQUE.store(tick, std::sync::atomic::Ordering::Relaxed);
+    let Some(api) = API.get() else { return };
+    let mut viagens = tranca(&VIAGENS);
+    viagens.retain(|v| {
+        // Quem saiu do servidor ou não está nesta dimensão perde a viagem um segundo depois do prazo.
+        let Some(n) = api.mobs.by_uuid(world, &v.id) else { return tick < v.quando + 20 };
+        api.entities
+            .with_entity(world, n, |e| {
+                let Some(p) = e.view().map(|x| x.position) else { return false };
+                if (0..3).any(|i| (p[i] - v.de[i]).abs() > 0.6) {
+                    api.mobs.message(e, "Viagem cancelada: você se moveu.", false);
+                    return false;
+                }
+                if tick < v.quando {
+                    return true;
+                }
+                if !api.travel.teleport(e, &v.para.dim, v.para.pos, v.para.olhar[0], v.para.olhar[1], |_| ()) {
+                    api.mobs.message(e, "Não consegui levar você até lá.", false);
+                }
+                false
+            })
+            .unwrap_or(false)
+    });
+}
+
+fn permitido(world: World<'_>, quem: Entity<'_>, x: i32, z: i32, mexer: bool) -> bool {
+    let (Some(api), Some(dim)) = (API.get(), world.dimension_id()) else { return false };
+    let Some(id) = api.mobs.uuid(quem) else { return false };
+    ver(world, |d| d.pode(&chunk(dim, x, z), &hex(id), mexer)).unwrap_or(false)
+}
+fn criativo_operador(e: Entity<'_>) -> bool {
+    API.get().and_then(|a| a.mobs.game_mode(e)) == Some(1) && e.as_player().and_then(|p| p.permission_level()).is_some_and(|n| n >= 2)
+}
+fn negar(e: Entity<'_>) {
+    if let Some(p) = e.as_player() {
+        p.action_bar("Este terreno é protegido.");
+    }
+}
+
+fn bloco(c: &PlayerBlockPermission<'_>, operador: bool) -> bool {
+    if !operador && !permitido(c.world, c.player, c.position.x, c.position.z, true) {
+        negar(c.player);
+        return false;
+    }
+    anotar(c);
+    true
+}
+
+fn usar(c: &PreUseRay<'_>) -> bool {
+    if let (Some((p, _)), Some(dim), Some(player)) = (c.block, c.world.dimension_id(), c.player.as_player()) {
+        let k = format!("{dim}|{}|{}|{}", p.x, p.y, p.z);
+        if let Ok(Some(acao)) = ver(c.world, |d| d.pontos.get(&k).cloned()) {
+            // Segurar o botão repete o clique a cada 4 tiques: vale um por segundo.
+            if c.main_hand && pode_clicar(player.name()) {
+                let args: Vec<&str> = acao.split('-').collect();
+                match agir(c.world, player, c.player, &args, None) {
+                    Ok(t) | Err(t) if !t.is_empty() => player.send_message(&t),
+                    _ => {}
+                }
+            }
+            return true;
+        }
+    }
+    if criativo_operador(c.player) {
+        return false;
+    }
+    let id = ler_item(c.stack_nbt).map(|i| i.1).unwrap_or_default();
+    // Balde e fogo agem num bloco que o clique não informa: vale todo o caminho do olhar.
+    #[allow(clippy::cast_possible_truncation)]
+    let nega = if id.ends_with("bucket") || id == "minecraft:flint_and_steel" || id == "minecraft:fire_charge" {
+        (0..=20).any(|i| {
+            let t = f64::from(i) / 20.0;
+            let em = |k: usize| (c.eye[k] + (c.end[k] - c.eye[k]) * t).floor() as i32;
+            !permitido(c.world, c.player, em(0), em(2), true)
+        })
+    } else {
+        c.block.is_some_and(|(p, _)| usavel(c.world, p) && !permitido(c.world, c.player, p.x, p.z, false))
+    };
+    if nega {
+        negar(c.player);
+    }
+    nega
+}
+
+fn pode_clicar(nome: &str) -> bool {
+    static ULTIMO: LazyLock<Mutex<HashMap<String, u64>>> = LazyLock::new(Mutex::default);
+    let agora = TIQUE.load(std::sync::atomic::Ordering::Relaxed);
+    let mut m = tranca(&ULTIMO);
+    m.retain(|_, t| agora.wrapping_sub(*t) < 20);
+    m.len() < 10_000 && m.insert(nome.into(), agora).is_none()
+}
+
+fn nome_do_bloco(world: World<'_>, pos: Pos) -> Option<String> {
+    let mut estado = [0];
+    world.read(&[pos], &mut estado).then(|| API.get()?.content.describe_state(estado[0])).flatten()
+}
+fn usavel(world: World<'_>, pos: Pos) -> bool {
+    if API.get().is_some_and(|a| a.containers.at(world, pos, NO_FACE).is_some()) {
+        return true;
+    }
+    let Some(d) = nome_do_bloco(world, pos) else { return true };
+    let id = d.split('[').next().unwrap_or(&d);
+    ["door", "gate", "button", "lever", "repeater", "comparator", "anvil", "chest", "barrel", "shulker_box", "furnace", "smoker", "hopper", "dispenser", "dropper", "brewing_stand", "crafter", "bookshelf", "pot", "shelf", "lectern", "jukebox", "beacon"].iter().any(|f| id.ends_with(f))
+}
+
+fn explosao(c: &mut ExplosionBlocks<'_>) {
+    let Some(dim) = c.world.dimension_id() else { return };
+    let world = c.world;
+    let Ok(cache) = abrir(world) else {
+        c.retain(|_| false);
+        return;
+    };
+    c.retain(|p| cache.as_ref().is_some_and(|(_, d)| !d.terrenos.contains_key(&chunk(dim, p.x, p.z))));
+}
+
+/// ponytail: cobre golpes corpo a corpo; flechas seguem a regra do time do reino.
+fn golpe(c: PlayerMeleeAction<'_>) -> PlayerMeleeDecision {
+    let PlayerMeleeKind::Attack { target } = c.kind else { return PlayerMeleeDecision::Vanilla };
+    if target.as_player().is_none() {
+        return PlayerMeleeDecision::Vanilla;
+    }
+    let livre = (|| {
+        let api = API.get()?;
+        let (a, b) = (hex(api.mobs.uuid(c.player)?), hex(api.mobs.uuid(target)?));
+        let p = target.view()?.position;
+        #[allow(clippy::cast_possible_truncation)]
+        let k = chunk(c.world.dimension_id()?, p[0].floor() as i32, p[2].floor() as i32);
+        ver(c.world, |d| d.terrenos.get(&k).is_none_or(|t| t.dono.is_some() || t.pvp) && !d.mesmo_cla(&a, &b)).ok()
+    })();
+    if livre == Some(true) { PlayerMeleeDecision::Vanilla } else { PlayerMeleeDecision::Suppress }
+}
+
+/// Uma linha por bloco posto ou quebrado, gravada fora do tique.
+static FILA: LazyLock<mpsc::Sender<String>> = LazyLock::new(|| {
+    let (tx, rx) = mpsc::channel::<String>();
+    std::thread::spawn(move || {
+        for linha in rx {
+            // ponytail: arquivo único; dividir por mês quando crescer demais.
+            if let Ok(mut f) = OpenOptions::new().create(true).append(true).open(REGISTRO) {
+                let _ = f.write_all(linha.as_bytes());
+            }
+        }
+    });
+    tx
+});
+fn anotar(c: &PlayerBlockPermission<'_>) {
+    let nome = c.player.as_player().map_or("?", |p| p.name());
+    let acao = if c.action == PlayerBlockAction::Place { "pos" } else { "quebrou" };
+    let bloco = API.get().and_then(|a| a.content.describe_state(c.state)).unwrap_or_default();
+    let _ = FILA.send(format!("{}\t{nome}\t{acao}\t{}\t{}\t{}\t{}\t{bloco}\n", agora(), c.world.dimension_id().unwrap_or("?"), c.position.x, c.position.y, c.position.z));
+}
+fn ler_registro(dim: &str, x: i32, z: i32) -> Res {
+    let f = std::fs::File::open(REGISTRO).map_err(|_| "Nenhuma mudança registrada ainda.")?;
+    let perto = |v: &str, c: i32| v.parse::<i32>().is_ok_and(|n| (n - c).abs() <= 5);
+    let mut achados = std::collections::VecDeque::new();
+    for linha in BufReader::new(f).lines().map_while(Result::ok) {
+        let c: Vec<_> = linha.split('\t').collect();
+        if c.len() == 8 && c[3] == dim && perto(c[4], x) && perto(c[6], z) {
+            let min = agora().saturating_sub(c[0].parse().unwrap_or(0)) / 60;
+            achados.push_back(format!("há {min} min, {} {} {} em {} {} {}", c[1], c[2], c[7].split('[').next().unwrap_or(""), c[4], c[5], c[6]));
+            if achados.len() > 10 {
+                achados.pop_front();
+            }
+        }
+    }
+    if achados.is_empty() { Err("Nada registrado a 5 blocos daqui.".into()) } else { Ok(Vec::from(achados).join("\n")) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn dinheiro_nao_nasce_nem_some() {
+        let mut d = Dados::default();
+        d.creditar("a", 50).unwrap();
+        assert!(d.debitar("a", 51).is_err());
+        assert_eq!(d.conta("a").coroas, 50);
+        d.creditar("b", u64::MAX).unwrap();
+        assert!(d.creditar("b", 1).is_err());
+        let slots = vec![item(MOEDA, 10).unwrap(), Vec::new(), item("minecraft:dirt", 5).unwrap(), item(MOEDA, 7).unwrap()];
+        let (e, total) = tirar(&slots, MOEDA, 12).unwrap();
+        assert_eq!(total, 12);
+        assert!(e[0].1.is_empty());
+        assert_eq!(ler_item(&e[1].1).unwrap().2, 5);
+        assert_eq!(tirar(&slots, MOEDA, u64::MAX).unwrap().1, 17);
+    }
+
+    #[test]
+    fn terreno_respeita_dono_confianca_e_cla() {
+        let mut d = Dados::default();
+        let k = chunk("o", -1, 15);
+        assert_eq!(k, "o|-1|0");
+        assert!(d.pode(&k, "b", true));
+        d.terrenos.insert(k.clone(), Terreno { dono: Some("a".into()), ..Terreno::default() });
+        assert!(d.pode(&k, "a", true) && !d.pode(&k, "b", false));
+        d.clas.insert("x".into(), Cla { dono: "a".into(), membros: vec!["a".into(), "b".into()], cofre: 0 });
+        assert!(!d.pode(&k, "b", true));
+        d.terrenos.get_mut(&k).unwrap().cla = true;
+        assert!(d.pode(&k, "b", true) && !d.pode(&k, "c", true));
+        d.terrenos.insert(k.clone(), Terreno::default());
+        assert!(!d.pode(&k, "a", true) && d.pode(&k, "a", false));
+    }
+
+    #[test]
+    fn missoes_do_dia_sao_diferentes() {
+        for dia in 0..100 {
+            let [a, b, c] = missoes_de(dia);
+            assert!(a != b && b != c && a != c);
+        }
+    }
+
+    #[test]
+    fn vip_vence() {
+        let mut d = Dados::default();
+        d.conta("a").vip = 3;
+        assert_eq!(d.nivel("a"), 0);
+        d.conta("a").vip_ate = agora() + 60;
+        assert_eq!(d.nivel("a"), 3);
+    }
+}

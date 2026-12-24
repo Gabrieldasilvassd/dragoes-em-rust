@@ -1,6 +1,8 @@
-//! Eldravar: os itens próprios do servidor. As regras do jogo ficam nos dados gerados por `arte/gerar.py`.
+//! Eldravar: os itens próprios do servidor. O castelo, os NPCs e a chegada ficam nos dados gerados por `arte/gerar.py`; as regras, em `reino`.
+mod reino;
+
 use moddedmc_api::{
-    InterfaceUnavailable, Mod, RegistrationError, Registry,
+    Command, InterfaceUnavailable, Mod, Player, RegistrationError, Registry,
     items::{self, Item},
 };
 
@@ -20,7 +22,8 @@ struct Eldravar;
 
 impl Mod for Eldravar {
     fn start(&self) -> Result<(), InterfaceUnavailable> {
-        items::require().map(drop)
+        items::require()?;
+        reino::start()
     }
 
     fn register(&self, reg: &mut Registry<'_>) -> Result<(), RegistrationError> {
@@ -28,7 +31,15 @@ impl Mod for Eldravar {
         for (id, model, display_name) in ITENS {
             itens.add_item(reg, &Item { id, model, display_name, carrier: "minecraft:paper" })?;
         }
-        Ok(())
+        reino::register(reg)
+    }
+
+    fn command(&self, tag: u64, command: Command<'_>) -> i32 {
+        reino::command(tag, &command)
+    }
+
+    fn menu_click(&self, player: Player<'_>, action: &str) {
+        reino::menu_click(player, action);
     }
 }
 

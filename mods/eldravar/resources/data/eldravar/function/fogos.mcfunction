@@ -1,0 +1,6 @@
+scoreboard players set #t_fogos eld 200
+summon minecraft:firework_rocket ~0 ~2 ~0 {LifeTime:25,FireworksItem:{id:"minecraft:firework_rocket",count:1,components:{"minecraft:fireworks":{flight_duration:2,explosions:[{shape:"large_ball",colors:[I;3381759],has_trail:true}]}}}}
+summon minecraft:firework_rocket ~4 ~2 ~2 {LifeTime:29,FireworksItem:{id:"minecraft:firework_rocket",count:1,components:{"minecraft:fireworks":{flight_duration:2,explosions:[{shape:"large_ball",colors:[I;16766720],has_trail:true}]}}}}
+summon minecraft:firework_rocket ~-4 ~2 ~2 {LifeTime:33,FireworksItem:{id:"minecraft:firework_rocket",count:1,components:{"minecraft:fireworks":{flight_duration:2,explosions:[{shape:"large_ball",colors:[I;16777215],has_trail:true}]}}}}
+summon minecraft:firework_rocket ~2 ~2 ~-4 {LifeTime:37,FireworksItem:{id:"minecraft:firework_rocket",count:1,components:{"minecraft:fireworks":{flight_duration:2,explosions:[{shape:"large_ball",colors:[I;10040319],has_trail:true}]}}}}
+summon minecraft:firework_rocket ~-3 ~2 ~-3 {LifeTime:41,FireworksItem:{id:"minecraft:firework_rocket",count:1,components:{"minecraft:fireworks":{flight_duration:2,explosions:[{shape:"large_ball",colors:[I;3381759],has_trail:true}]}}}}

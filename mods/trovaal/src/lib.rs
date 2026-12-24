@@ -142,7 +142,7 @@ impl Mod for Trovaal {
             "trovaal",
             "Cria um Trovaal em x y z, ou lista os que estão carregados",
             2,
-            &[texto("criar", None), numero(0, "x", None), numero(1, "y", None), numero(2, "z", Some(1)), texto("lista", Some(2))],
+            &[texto("criar", None), numero(0, "x", None), numero(1, "y", None), numero(2, "z", Some(1)), texto("lista", Some(2)), Node { parent: Some(0), name: "aqui", argument: Argument::Literal, tag: Some(3) }],
         )
     }
 
@@ -165,8 +165,13 @@ impl Mod for Trovaal {
             return i32::try_from(linhas.len()).unwrap_or(i32::MAX);
         }
         let n = |nome| api.commands.integer(&command, nome).map(f64::from);
-        let (Some(x), Some(y), Some(z)) = (n("x"), n("y"), n("z")) else { return 0 };
-        let Some(id) = api.mobs.spawn(world, ID, [x + 0.5, y, z + 0.5]) else {
+        let onde = if tag == 3 {
+            api.commands.origin(&command).map(|o| o.0)
+        } else {
+            n("x").zip(n("y")).zip(n("z")).map(|((x, y), z)| [x + 0.5, y, z + 0.5])
+        };
+        let Some(onde) = onde else { return 0 };
+        let Some(id) = api.mobs.spawn(world, ID, onde) else {
             command.reply("trovaal: não consegui criar aqui");
             return 0;
         };

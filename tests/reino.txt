@@ -1,0 +1,194 @@
+# Eldravar: economia, clas, VIP, terrenos, mercado, viagens, registro e persistencia, com dois jogadores.
+mods target/mods/eldravar.mmc
+start
+wait 1
+reject Failed to|panicked|Unknown function
+cmd forceload add -16 -16 48 16
+wait 3
+cmd fill -8 99 -8 40 99 8 minecraft:stone
+await 5 Successfully filled|filled
+botstart ana
+wait 2
+botstart beto
+wait 2
+cmd gamemode survival @a
+cmd tp ana 0.5 100 0.5
+cmd tp beto 3.5 100 0.5
+wait 2
+# dinheiro
+botselect ana
+bot cmd saldo
+wait 0.7
+await 5 Voc.* tem 0 coroas
+bot cmd sacar 5
+wait 0.7
+await 5 Saldo insuficiente
+bot cmd depositar
+wait 0.7
+await 5 guardou 20 coroas. Saldo: 20
+await-cmd 5 No items were found|Found 0 && clear ana eldravar:coroa 0
+bot cmd sacar 3
+wait 0.7
+await 5 sacou 3 coroas. Saldo: 17
+await-cmd 5 Found 3 matching && clear ana eldravar:coroa 0
+bot cmd pagar beto 7
+wait 0.7
+await 5 pagou 7 coroas a beto
+bot cmd pagar beto 999
+wait 0.7
+await 5 Saldo insuficiente
+bot cmd pagar ana 1
+wait 0.7
+await 5 pode pagar a si
+bot cmd pagar ninguem 1
+wait 0.7
+await 5 chamado ninguem
+# VIP so por operador
+bot cmd vip dar ana lorde 30
+wait 1
+bot cmd vip
+wait 0.7
+await 5 Rank aldeao: 2 casas
+cmd vip dar ana cavaleiro 30
+await 5 agora .* cavaleiro por 30 dias
+bot cmd vip
+wait 0.7
+await 5 Rank cavaleiro: 8 casas e 16 terrenos
+bot cmd kit lorde
+wait 0.7
+await 5 pede o rank lorde
+bot cmd kit cavaleiro
+wait 0.7
+await 5 Kit cavaleiro recebido
+await-cmd 5 Found 10 matching && clear ana minecraft:glow_berries 0
+await-cmd 5 Found 32 matching && clear ana minecraft:cooked_beef 0
+bot cmd kit cavaleiro
+wait 0.7
+await 5 Espere mais 1440 minutos
+# terreno
+bot cmd depositar
+wait 0.7
+await 5 Saldo: 13
+bot cmd terreno comprar
+wait 0.7
+await 5 Saldo insuficiente
+botselect beto
+bot cmd depositar
+wait 0.7
+await 5 guardou 20 coroas. Saldo: 27
+bot cmd terreno comprar
+wait 0.7
+await 5 Terreno comprado \(1 de 4\)
+cmd setblock 2 100 2 minecraft:dirt
+cmd setblock 20 100 2 minecraft:dirt
+wait 1
+botselect ana
+bot dig start 2 100 2 up
+wait 2
+bot dig finish
+wait 2
+await-cmd 5 Test passed && execute if block 2 100 2 minecraft:dirt
+botselect beto
+bot cmd terreno confiar ana
+wait 0.7
+await 5 Agora essa pessoa pode
+botselect ana
+bot dig start 2 100 2 up
+wait 2
+bot dig finish
+await-cmd 5 Test passed && execute if block 2 100 2 minecraft:air
+botselect beto
+bot cmd terreno liberar
+wait 0.7
+await 5 recebeu 12 coroas
+# mercado
+cmd item replace entity ana hotbar.0 with minecraft:diamond 5
+botselect ana
+bot cmd mercado vender 10
+wait 0.7
+await 5 Oferta 1 aberta por 10
+await-cmd 5 No items were found|Found 0 && clear ana minecraft:diamond 0
+bot cmd mercado comprar 1
+wait 0.7
+await 5 use retirar
+botselect beto
+bot cmd mercado retirar 1
+wait 0.7
+await 5 Essa oferta n.* sua
+bot cmd mercado comprar 1
+wait 0.7
+await 5 Compra feita por 10
+await-cmd 5 Found 5 matching && clear beto minecraft:diamond 0
+bot cmd mercado comprar 1
+wait 0.7
+await 5 n.*o existe mais
+bot cmd saldo
+wait 0.7
+await 5 Voc.* tem 4 coroas
+# clas
+bot cmd cla criar Lobos
+wait 0.7
+await 5 lobos fundado
+bot cmd cla convidar ana
+wait 0.7
+await 5 Convite enviado
+botselect ana
+bot cmd cla entrar
+wait 0.7
+await 5 entrou no cl.* lobos
+bot cmd cla depositar 5
+wait 0.7
+await 5 Cofre do cl.*: 5
+bot cmd cla sacar 5
+wait 0.7
+await 5 der saca do cofre
+bot cmd saldo
+wait 0.7
+await 5 Voc.* tem 18 coroas
+# casas e viagem
+bot cmd marcarcasa
+wait 0.7
+await 5 Casa casa marcada
+cmd tp ana 30.5 100 0.5
+wait 2
+bot cmd casa
+wait 0.7
+await 5 Viagem em 3 segundos
+await-cmd 8 Test passed && execute if entity @a[name=ana,x=0,y=99,z=0,dx=1,dy=3,dz=1]
+bot cmd casa mina
+wait 0.7
+await 5 tem essa casa
+# menu
+bot cmd menu
+wait 1
+bot click eldravar:saldo
+await 5 Voc.* tem 18 coroas
+bot click eldravar:vip/dar/ana/lorde/30
+wait 1
+bot cmd vip
+wait 0.7
+await 5 Rank cavaleiro
+# area do servidor
+cmd execute positioned 100 100 0 run terreno proteger 1
+await 5 protegida: 1 terrenos
+cmd execute positioned 0 100 0 run registro
+await 5 ana quebrou minecraft:dirt em 2 100 2
+# queda brusca e reinicio
+crash
+start
+wait 2
+botstart ana
+wait 3
+bot cmd saldo
+wait 0.7
+await 5 Voc.* tem 18 coroas
+bot cmd cla
+wait 0.7
+await 5 Cl.* lobos, l.*der beto, cofre com 5
+bot cmd vip
+wait 0.7
+await 5 Rank cavaleiro:
+bot cmd casas
+wait 0.7
+await 5 Casas \(1 de 8\): casa
+stop

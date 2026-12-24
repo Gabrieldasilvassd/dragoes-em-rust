@@ -1,5 +1,5 @@
 """Gera a arte e os dados de Eldravar: castelo, NPCs, ofertas, pesca e reinos. Tudo original."""
-import json, shutil
+import gzip, json, shutil, struct
 from pathlib import Path
 from PIL import Image
 
@@ -43,71 +43,147 @@ REINOS = {'norvendal': ('Norvendal', 'blue', 'lapis', 'silence'), 'solmar': ('So
 PECAS = (('helmet', 'Elmo', 30), ('chestplate', 'Peitoral', 48), ('leggings', 'Calças', 42), ('boots', 'Botas', 26))
 armaduras = [vende(c, pilha('iron_' + p, 1, f'{t} de {n}', cor, trim={'material': 'minecraft:' + mat, 'pattern': 'minecraft:' + pad})) for n, cor, mat, pad in REINOS.values() for p, t, c in PECAS]
 NPCS = [  # id, nome, profissão, posição, giro, ofertas
-    ('negociante', 'Alden, o Negociante', 'cartographer', (-9, 9), 180, [compra('wheat', 20, 3), compra('coal', 16, 3), compra('iron_ingot', 4, 4), compra('gold_ingot', 3, 6), compra('diamond', 1, 16), compra('emerald', 1, 8), compra('oak_log', 32, 3), compra('leather', 6, 3)]),
-    ('espadeiro', 'Brunna, a Espadeira', 'weaponsmith', (-15, 9), 180, [vende(40, pilha('iron_sword', 1, f'Lâmina de {n}', cor, item_model=f'{NS}:espada_{k}', enchantments={'minecraft:sharpness': 2})) for k, (n, cor, *_) in REINOS.items()] + [vende(18, pilha('bow')), vende(4, pilha('arrow', 16)), vende(22, pilha('shield'))]),
-    ('armeiro', 'Godric, o Armeiro', 'armorer', (-21, 9), 180, armaduras),
-    ('pescador', 'Tomé, o Pescador', 'fisherman', (12, 17), 90, [vende(8, pilha('fishing_rod')), vende(45, pilha('fishing_rod', 1, 'Vara do Lago', 'aqua', enchantments={'minecraft:luck_of_the_sea': 2, 'minecraft:lure': 2})), compra('cod', 6, 3), compra('salmon', 5, 3), compra(f'{NS}:carpa_real', 1, 4), compra(f'{NS}:enguia_da_bruma', 1, 7), compra(f'{NS}:lucio_de_prata', 1, 14), compra(f'{NS}:peixe_dragao', 1, 60)]),
-    ('taverneira', 'Mirela, a Taverneira', 'butcher', (9, 9), 180, [vende(2, pilha('bread', 4)), vende(4, pilha('cooked_beef', 4)), vende(6, pilha('farmersdelight:beef_stew')), vende(6, pilha('farmersdelight:shepherds_pie')), vende(3, pilha('farmersdelight:apple_cider'))]),
-    ('cacador', 'Rurik, o Caçador', 'fletcher', (15, 9), 180, [compra('rotten_flesh', 16, 3), compra('bone', 12, 3), compra('string', 12, 3), compra('spider_eye', 6, 3), compra('gunpowder', 6, 4), compra('ender_pearl', 2, 6), compra('blaze_rod', 2, 9)]),
-    ('domador', 'Ysolde, a Domadora', 'shepherd', (21, 9), 180, [vende(5, pilha('glow_berries', 5)), vende(35, pilha('saddle')), vende(6, pilha('lead')), vende(3, pilha('stick', 1, 'Vara de Comando', 'aqua'))]),
+    ('negociante', 'Alden, o Negociante', 'cartographer', (-12, -9, 83), 0, [compra('wheat', 20, 3), compra('coal', 16, 3), compra('iron_ingot', 4, 4), compra('gold_ingot', 3, 6), compra('diamond', 1, 16), compra('emerald', 1, 8), compra('oak_log', 32, 3), compra('leather', 6, 3)]),
+    ('espadeiro', 'Brunna, a Espadeira', 'weaponsmith', (-30, -9, 103), 0, [vende(40, pilha('iron_sword', 1, f'Lâmina de {n}', cor, item_model=f'{NS}:espada_{k}', enchantments={'minecraft:sharpness': 2})) for k, (n, cor, *_) in REINOS.items()] + [vende(18, pilha('bow')), vende(4, pilha('arrow', 16)), vende(22, pilha('shield'))]),
+    ('armeiro', 'Godric, o Armeiro', 'armorer', (-26, -9, 104), 0, armaduras),
+    ('pescador', 'Tomé, o Pescador', 'fisherman', (3, -10, 168), 0, [vende(8, pilha('fishing_rod')), vende(45, pilha('fishing_rod', 1, 'Vara do Lago', 'aqua', enchantments={'minecraft:luck_of_the_sea': 2, 'minecraft:lure': 2})), compra('cod', 6, 3), compra('salmon', 5, 3), compra(f'{NS}:carpa_real', 1, 4), compra(f'{NS}:enguia_da_bruma', 1, 7), compra(f'{NS}:lucio_de_prata', 1, 14), compra(f'{NS}:peixe_dragao', 1, 60)]),
+    ('taverneira', 'Mirela, a Taverneira', 'butcher', (-20, -9, 78), 90, [vende(2, pilha('bread', 4)), vende(4, pilha('cooked_beef', 4)), vende(6, pilha('farmersdelight:beef_stew')), vende(6, pilha('farmersdelight:shepherds_pie')), vende(3, pilha('farmersdelight:apple_cider'))]),
+    ('cacador', 'Rurik, o Caçador', 'fletcher', (11, -9, 83), 0, [compra('rotten_flesh', 16, 3), compra('bone', 12, 3), compra('string', 12, 3), compra('spider_eye', 6, 3), compra('gunpowder', 6, 4), compra('ender_pearl', 2, 6), compra('blaze_rod', 2, 9)]),
+    ('domador', 'Ysolde, a Domadora', 'shepherd', (11, -9, 100), 0, [vende(5, pilha('glow_berries', 5)), vende(35, pilha('saddle')), vende(6, pilha('lead')), vende(3, pilha('stick', 1, 'Vara de Comando', 'aqua'))]),
 ]
 def npc(i, nome, prof, pos, giro, ofertas):
     dados = {'CustomName': {'text': nome, 'color': 'gold'}, 'CustomNameVisible': True, 'NoAI': True, 'Invulnerable': True, 'PersistenceRequired': True, 'Silent': True, 'Rotation': [float(giro), 0.0], 'Tags': ['eld_npc', 'eld_' + i],
              'VillagerData': {'profession': 'minecraft:' + prof, 'level': 5, 'type': 'minecraft:plains'}, 'Offers': {'Recipes': [o | {'maxUses': 9999999, 'rewardExp': False, 'priceMultiplier': 0.0} for o in ofertas]}}
-    return f'summon minecraft:villager ~{pos[0]} ~1 ~{pos[1]} {snbt(dados)}'
+    return f'summon minecraft:villager ~{pos[0]} ~{pos[1]} ~{pos[2]} {snbt(dados)}'
 funcao('npcs', ['kill @e[type=minecraft:villager,tag=eld_npc]'] + [npc(*n) for n in NPCS])
 
-# --- castelo Pedralva: 61x61, chão em ~, portão para o sul (+z)
-C = []
-def f(x0, y0, z0, x1, y1, z1, b, modo=''): C.append(f'fill ~{x0} ~{y0} ~{z0} ~{x1} ~{y1} ~{z1} minecraft:{b}{" " + modo if modo else ""}')
-for y in range(1, 37, 6): f(-34, y, -34, 34, y + 5, 34, 'air')
-f(-34, -6, -34, 34, -1, 34, 'dirt'); f(-34, 0, -34, 34, 0, 34, 'grass_block')
-f(-30, 0, -30, 30, 0, 30, 'stone_bricks'); f(-26, 0, -26, 26, 0, 26, 'cobblestone')
-def ameias(x0, z0, x1, z1, y):
-    for x in range(x0, x1 + 1):
-        for z in range(z0, z1 + 1):
-            if (x in (x0, x1) or z in (z0, z1)) and (x + z) % 2 == 0: f(x, y, z, x, y, z, 'stone_brick_wall')
-for lado in ((-30, -30, 30, -28), (-30, 28, 30, 30), (-30, -30, -28, 30), (28, -30, 30, 30)):
-    f(lado[0], 1, lado[1], lado[2], 9, lado[3], 'stone_bricks')
-ameias(-30, -30, 30, 30, 10)
-for cx in (-30, 30):
-    for cz in (-30, 30):
-        f(cx - 4, 0, cz - 4, cx + 4, 15, cz + 4, 'deepslate_bricks'); f(cx - 3, 1, cz - 3, cx + 3, 14, cz + 3, 'air'); f(cx - 4, 15, cz - 4, cx + 4, 15, cz + 4, 'spruce_planks'); ameias(cx - 4, cz - 4, cx + 4, cz + 4, 16)
-        sx, sz = (1 if cx < 0 else -1), (1 if cz < 0 else -1)
-        f(min(cx + 4 * sx, cx + 3 * sx), 1, cz + 2 * sz, max(cx + 4 * sx, cx + 3 * sx), 3, cz + 2 * sz, 'air')
-        f(cx, 1, cz - 3, cx, 15, cz - 3, 'ladder[facing=south]'); f(cx, 17, cz, cx, 22, cz, 'spruce_fence'); f(cx + 1, 20, cz, cx + 3, 22, cz, 'blue_wool' if cz < 0 else 'yellow_wool' if cx < 0 else 'red_wool')
-f(-3, 1, 28, 3, 6, 30, 'air'); f(-2, 7, 28, 2, 7, 30, 'air'); f(-4, 1, 31, -4, 8, 31, 'deepslate_bricks'); f(4, 1, 31, 4, 8, 31, 'deepslate_bricks'); f(-3, 6, 29, 3, 7, 29, 'iron_bars')
-f(-2, 0, -10, 2, 0, 34, 'polished_andesite')
-# torre de menagem com a sala do trono
-f(-11, 0, -26, 11, 20, -8, 'deepslate_bricks'); f(-10, 1, -25, 10, 19, -9, 'air'); f(-10, 0, -25, 10, 0, -9, 'polished_deepslate'); f(-10, 11, -25, 10, 11, -9, 'dark_oak_planks'); f(-11, 20, -26, 11, 20, -8, 'dark_oak_planks'); ameias(-11, -26, 11, -8, 21)
-f(-2, 1, -8, 2, 5, -8, 'air'); f(-1, 1, -22, 1, 1, -9, 'red_carpet'); f(-4, 1, -25, 4, 1, -23, 'polished_blackstone'); f(0, 2, -24, 0, 2, -24, 'dark_oak_stairs[facing=north]'); f(-1, 2, -24, -1, 3, -24, 'gold_block'); f(1, 2, -24, 1, 3, -24, 'gold_block')
-for x, cor in ((-6, 'blue'), (0, 'yellow'), (6, 'red')): f(x - 1, 5, -25, x + 1, 9, -25, cor + '_wool')
-for x in (-11, 11):
-    for z in (-22, -17, -12): f(x, 4, z, x, 7, z, 'glass_pane'); f(x, 14, z, x, 16, z, 'glass_pane')
-f(7, 1, -25, 7, 11, -25, 'ladder[facing=south]')
-for x in (-6, 6):
-    for z in (-20, -13): f(x, 10, z, x, 10, z, 'lantern[hanging=true]')
-# torreões com telhado pontudo: cantos da torre de menagem e casa de guarda do portão
-for x, z, base, topo in [(x, z, 1, 26) for x in (-11, 11) for z in (-26, -8)] + [(x, 29, 1, 14) for x in (-7, 7)]:
-    f(x - 2, base, z - 2, x + 2, topo, z + 2, 'polished_deepslate')
-    f(x - 3, topo, z - 3, x + 3, topo, z + 3, 'deepslate_bricks')
-    for i in range(4): f(x - 3 + i, topo + 1 + 2 * i, z - 3 + i, x + 3 - i, topo + 2 + 2 * i, z + 3 - i, 'blue_terracotta')
-# barracas do mercado
-for (i, _, _, (x, z), _, _), cor in zip([n for n in NPCS if n[0] != 'pescador'], ('white', 'red', 'gray', 'orange', 'green', 'cyan')):
-    for dx in (-2, 2):
-        for dz in (-1, 2): f(x + dx, 1, z + dz, x + dx, 3, z + dz, 'spruce_fence')
-    f(x - 2, 4, z - 1, x + 2, 4, z + 2, cor + '_wool'); f(x - 1, 1, z - 1, x + 1, 1, z - 1, 'spruce_slab[type=top]'); f(x, 3, z, x, 3, z, 'lantern[hanging=true]')
-# lago de pesca
-f(14, 0, 14, 25, 0, 25, 'mossy_cobblestone'); f(15, -5, 15, 24, -5, 24, 'gravel'); f(15, -4, 15, 24, 0, 24, 'water'); f(14, 0, 18, 18, 0, 19, 'spruce_planks')
-for x in (-22, -8, 8, 22):
-    for z in (3, 23): f(x, 1, z, x, 2, z, 'cobblestone_wall'); f(x, 3, z, x, 3, z, 'lantern')
-funcao('castelo', C + [f'function {NS}:npcs', 'setworldspawn ~ ~1 ~24', 'tellraw @a {"text":"Pedralva, a capital de Eldravar, está de pé!","color":"gold"}'])
-funcao('fundar', ['kill @e[type=minecraft:marker,tag=eld_centro]', 'forceload add ~-40 ~-40 ~40 ~40', 'summon minecraft:marker ~ ~ ~ {Tags:["eld_centro"]}', f'schedule function {NS}:erguer 5s', 'say Fundando Pedralva em 5 segundos'])
-funcao('erguer', [f'execute as @e[type=minecraft:marker,tag=eld_centro,limit=1] at @s run function {NS}:castelo'])
+# --- o reino: arte/reino.py desenha; aqui o desenho vira pedaços de 32x32 que o servidor coloca aos poucos
+def ler_nbt(d):
+    i = 0
+    def pega(f):
+        nonlocal i
+        v = struct.unpack_from('>' + f, d, i); i += struct.calcsize('>' + f); return v[0]
+    def texto():
+        nonlocal i
+        n = pega('H'); i += n; return d[i - n:i].decode()
+    def valor(t):
+        nonlocal i
+        if t == 7: n = pega('i'); i += n; return d[i - n:i]
+        if t == 8: return texto()
+        if t == 9: k = pega('b'); return [valor(k) for _ in range(pega('i'))]
+        if t == 10:
+            c = {}
+            while k := pega('b'): n = texto(); c[n] = valor(k)
+            return c
+        if t in (11, 12): return [pega('i' if t == 11 else 'q') for _ in range(pega('i'))]
+        return pega('?bhiqfd'[t])
+    t = pega('b'); texto(); return valor(t)
+A = Path(__file__).resolve().parent
+S = ler_nbt(gzip.decompress((A / 'reino.schem').read_bytes())); S = S.get('Schematic', S)
+META = json.loads((A / 'reino.json').read_text(encoding='utf-8')); OX, OY, OZ = META['origem']
+LX, LY, LZ = S['Width'], S['Height'], S['Length']
+G = S.get('Blocks') or {'Palette': S['Palette'], 'Data': S['BlockData']}
+NOMES = {v: k for k, v in G['Palette'].items()}; MAR = -13
+blocos, n, giro = [], 0, 0
+for c in G['Data']:
+    n |= (c & 127) << giro; giro += 7
+    if c < 128: blocos.append(n); n = giro = 0
+assert len(blocos) == LX * LY * LZ
+def nome(t): b = t.encode(); return struct.pack('>H', len(b)) + b
+def pedaco(x0, z0):
+    pal, lista, prova = {}, [], None
+    for y in range(LY):
+        for z in range(z0, min(z0 + 32, LZ)):
+            for x in range(x0, min(x0 + 32, LX)):
+                b = blocos[x + z * LX + y * LX * LZ]
+                vazio = NOMES[b] == 'minecraft:air'
+                # Ar só onde o mar entraria; acima dele a área já foi limpa.
+                if vazio and (y + OY > MAR or (x + OX) ** 2 + (z + OZ - 50) ** 2 > 146 ** 2): continue
+                base = NOMES[b].partition('[')[0]
+                if prova is None or any(t in base for t in ('stone', 'planks', 'brick', 'andesite', 'grass_block', 'concrete', 'tuff', 'terracotta')) and 'wall' not in base: prova = (x + OX, y + OY, z + OZ, base)
+                lista.append(b'\x09\0\x03pos\x03\0\0\0\x03' + struct.pack('>iii', x - x0, y, z - z0) + b'\x03\0\x05state' + struct.pack('>i', pal.setdefault(b, len(pal))) + b'\0')
+    if not lista: return None, None
+    paleta = b''
+    for b in pal:
+        base, _, props = NOMES[b].partition('[')
+        paleta += b'\x08\0\x04Name' + nome(base)
+        if props: paleta += b'\x0a\0\x0aProperties' + b''.join(b'\x08' + nome(k) + nome(v) for k, v in (q.split('=') for q in props[:-1].split(','))) + b'\0'
+        paleta += b'\0'
+    return prova, gzip.compress(b'\x0a\0\0\x03\0\x0bDataVersion' + struct.pack('>i', S['DataVersion']) + b'\x09\0\x04size\x03\0\0\0\x03' + struct.pack('>iii', 32, LY, 32)
+        + b'\x09\0\x08entities\x0a\0\0\0\0\x09\0\x07palette\x0a' + struct.pack('>i', len(pal)) + paleta + b'\x09\0\x06blocks\x0a' + struct.pack('>i', len(lista)) + b''.join(lista) + b'\0', mtime=0)
+CENTRO = 'execute at @e[type=minecraft:marker,tag=eld_centro,limit=1]'
+pedacos = []
+for z0 in range(0, LZ, 32):
+    for x0 in range(0, LX, 32):
+        prova, p = pedaco(x0, z0)
+        if p is None: continue
+        k, x, z = len(pedacos), x0 + OX, z0 + OZ; pedacos.append(k)
+        # O `place template` do servidor só procura no espaço `minecraft`.
+        arq = R / f'data/minecraft/structure/eldravar/{k}.nbt'; arq.parent.mkdir(parents=True, exist_ok=True); arq.write_bytes(p)
+        limpar = [f'fill ~{x} ~{y} ~{z} ~{x + 31} ~{y + 31} ~{z + 31} minecraft:air' for y in (MAR + 1, MAR + 33, MAR + 65)]
+        # Pilar até o fundo do mar, para a ilha não ficar suspensa.
+        if max(abs(x + 16), abs(z + 16 - 50)) < 110: limpar.append(f'fill ~{x} ~{OY - 26} ~{z} ~{x + 31} ~{OY - 1} ~{z + 31} minecraft:stone replace minecraft:water')
+        funcao(f'reino/{k}', limpar + [f'place template minecraft:eldravar/{k} ~{x} ~{OY} ~{z}', f'execute if block ~{prova[0]} ~{prova[1]} ~{prova[2]} {prova[3]} run scoreboard players add #pedacos eld 1'])
+        # Terreno ainda carregando: tenta de novo em um segundo, sem pular o pedaço.
+        carregado = f'positioned ~{x} ~ ~{z} if loaded ~ ~ ~ if loaded ~31 ~ ~ if loaded ~ ~ ~31 if loaded ~31 ~ ~31 positioned ~{-x} ~ ~{-z}'
+        funcao(f'tentar/{k}', [f'scoreboard players set #ok eld 0', f'{CENTRO} {carregado} run scoreboard players set #ok eld 1',
+            f'execute if score #ok eld matches 1 {CENTRO[8:]} run function {NS}:reino/{k}', f'execute if score #ok eld matches 0 run schedule function {NS}:tentar/{k} 1s'])
+total = len(pedacos)
+quadras = [f'~{x} ~{z} ~{x + 149} ~{z + 149}' for x in (-150, 0) for z in (-100, 50)]
+funcao('fundar', ['kill @e[type=minecraft:marker,tag=eld_centro]', 'scoreboard players set #pedacos eld 0'] + [f'forceload add {q}' for q in quadras]
+    # O mar fica em y=62: a altura do reino é fixa, só importa onde a pessoa está.
+    + ['execute align xyz positioned ~0.5 ~ ~0.5 run summon minecraft:marker ~ 75 ~ {Tags:["eld_centro"]}', 'say Erguendo o reino de Eldravar. Leva cerca de um minuto.']
+    + [f'schedule function {NS}:tentar/{k} {100 + 6 * k}t' for k in pedacos] + [f'schedule function {NS}:conferir {100 + 6 * total}t'])
+funcao('conferir', [f'execute if score #pedacos eld matches ..{total - 1} run schedule function {NS}:conferir 1s', f'execute if score #pedacos eld matches {total}.. {CENTRO[8:]} run function {NS}:inaugurar'])
+def letreiro(x, y, z, t): return f'summon minecraft:text_display ~{x} ~{y} ~{z} ' + snbt({'Tags': ['eld_texto'], 'billboard': 'center', 'text': {'text': t, 'color': 'gold', 'bold': True}})
+WARPS = {'spawn': (0, -9, 104, 180), 'castelo': (0, 1, 21, 180), 'porto': (0, -9, 157, 0), 'arena': (57, -9, 66, -90), 'ninho': (-88, 35, 30, 180), 'mago': (66, -9, 119, 0)}
+funcao('inaugurar', ['kill @e[tag=eld_texto]', 'kill @e[type=minecraft:marker,tag=eld_botao]', 'ponto limpar', 'terreno proteger 10', 'execute positioned ~82 ~ ~66 run terreno arena 2']
+    + [f'execute positioned ~{x} ~{y} ~{z} run ponto {a}' for x, y, z, a, *_ in META['pontos']]
+    + [f'summon minecraft:marker ~{x} ~{y} ~{z} {{Tags:["eld_botao","eld_b_{n}"]}}' for x, y, z, n, *_ in META['botoes']]
+    + ['summon minecraft:marker ~82 ~-9 ~66 {Tags:["eld_botao","eld_arena"]}']
+    + [letreiro(x, y + 1.6, z, t) for x, y, z, _, _, t in META['pontos'] + META['botoes'] if t]
+    + [f'execute positioned ~{x} ~{y} ~{z} rotated {g} 0 run marcarwarp {n}' for n, (x, y, z, g) in WARPS.items()]
+    + [f'function {NS}:npcs', 'setworldspawn ~ ~-9 ~104'] + [f'forceload remove {q}' for q in quadras]
+    + ['tellraw @a {"text":"O reino de Eldravar está de pé! Use /spawn para chegar.","color":"gold"}'])
+
+# --- eventos: botões de verdade, lidos a cada tique
+def botao(n, f, cond='', espera=30):
+    return [f'execute unless score #t_{n} eld matches 1.. as @e[type=minecraft:marker,tag=eld_b_{n}] at @s if block ~ ~ ~ {cond} run function {NS}:{f}', f'execute if score #t_{n} eld matches 1.. run scoreboard players remove #t_{n} eld 1']
+trava = lambda n, t: f'scoreboard players set #t_{n} eld {t}'
+aviso = lambda r, t, cor='yellow': f'tellraw @a[distance=..{r}] ' + snbt({'text': t, 'color': cor})
+som = lambda s, r=40: f'playsound minecraft:{s} master @a[distance=..{r}] ~ ~ ~ 2 1'
+ARENA = 'execute at @e[type=minecraft:marker,tag=eld_arena,limit=1]'
+funcao('interagir', botao('arena', 'arena_chamar', 'minecraft:stone_button[powered=true]') + botao('altar', 'altar', 'minecraft:polished_blackstone_button[powered=true]') + botao('fogos', 'fogos', 'minecraft:stone_button[powered=true]')
+    + botao('portao', 'portao_fechar', 'minecraft:stone_button[powered=true]') + botao('alvo', 'alvo_mosca', 'minecraft:target[power=15]')
+    + ['execute if score #descanso eld matches 1.. run scoreboard players remove #descanso eld 1', f'execute if score #onda eld matches 1.. {ARENA[8:]} run function {NS}:arena_tique'])
+funcao('alvo_mosca', [trava('alvo', 25), aviso(40, 'Na mosca!', 'green'), som('entity.player.levelup')])
+funcao('fogos', [trava('fogos', 200)] + ['summon minecraft:firework_rocket ~%d ~2 ~%d ' % (x, z) + '{LifeTime:%d,FireworksItem:{id:"minecraft:firework_rocket",count:1,components:{"minecraft:fireworks":{flight_duration:2,explosions:[{shape:"large_ball",colors:[I;%d],has_trail:true}]}}}}' % (25 + 4 * i, cor) for i, (x, z, cor) in enumerate(((0, 0, 3381759), (4, 2, 16766720), (-4, 2, 16777215), (2, -4, 10040319), (-3, -3, 3381759)))])
+funcao('portao_fechar', [trava('portao', 340), f'{CENTRO} run fill ~-2 ~1 ~32 ~2 ~4 ~32 minecraft:iron_bars', aviso(40, 'O portão desceu. Ele sobe em 15 segundos.'), som('block.chain.place'), f'schedule function {NS}:portao_abrir 15s'])
+funcao('portao_abrir', [f'{CENTRO} run fill ~-2 ~1 ~32 ~2 ~4 ~32 minecraft:air replace minecraft:iron_bars'])
+funcao('altar', [trava('altar', 12000), 'effect give @a[distance=..14] minecraft:resistance 120 0', 'effect give @a[distance=..14] minecraft:slow_falling 60 0', 'particle minecraft:electric_spark ~ ~2 ~ 3 2 3 0.2 200', som('entity.lightning_bolt.thunder', 120),
+    'title @a[distance=..60] title {"text":"A tempestade responde","color":"aqua"}', f'execute unless entity @e[type=trovaal:trovaal,distance=..80] positioned ~ ~3 ~-6 run trovaal criar aqui', aviso(60, 'Um Trovaal ouviu o chamado. Ofereça bagas luminosas para conquistar a confiança dele.', 'aqua')])
+# arena: três ondas, prêmio para quem ficou de pé
+funcao('arena_chamar', [trava('arena', 30), f'execute if score #onda eld matches 1.. run tellraw @a[distance=..30] {{"text":"O desafio já começou!","color":"red"}}', 'execute unless score #onda eld matches 1.. if score #descanso eld matches 1.. run tellraw @a[distance=..30] {"text":"A arena está sendo limpa. Volte em alguns minutos.","color":"gray"}',
+    f'execute unless score #onda eld matches 1.. unless score #descanso eld matches 1.. {ARENA[8:]} run function {NS}:arena_onda1'])
+capa = 'equipment:{head:{id:"minecraft:iron_helmet",count:1}%s}'
+ONDAS = [[('husk', '')] * 5, [('husk', '')] * 3 + [('stray', ',mainhand:{id:"minecraft:bow",count:1}')] * 3, [('vindicator', ',mainhand:{id:"minecraft:iron_axe",count:1}')] * 2 + [('husk', '')] * 4 + [('stray', ',mainhand:{id:"minecraft:bow",count:1}')] * 2]
+VAGAS = [(8, 0), (-8, 0), (0, -8), (6, -6), (-6, -6), (6, 6), (-6, 6), (0, 8)]
+for i, onda in enumerate(ONDAS, 1):
+    funcao(f'arena_onda{i}', [f'scoreboard players set #onda eld {i}', 'scoreboard players set #espera eld 40'] + [f'summon minecraft:{m} ~{x} ~ ~{z} {{Tags:["eld_onda"],PersistenceRequired:true,{capa % mao}}}' for (m, mao), (x, z) in zip(onda, VAGAS)]
+        + [f'bossbar add {NS}:arena "Arena"', f'bossbar set {NS}:arena name {{"text":"Desafio da Arena: onda {i} de 3","color":"red"}}', f'bossbar set {NS}:arena color red', f'bossbar set {NS}:arena max {len(onda)}', f'bossbar set {NS}:arena value {len(onda)}', f'bossbar set {NS}:arena players @a[distance=..40]',
+           f'title @a[distance=..40] title {{"text":"Onda {i}","color":"red"}}', som('event.raid.horn', 60)])
+# Este servidor não tem `execute store`: a conta é feita somando um por inimigo vivo.
+funcao('arena_tique', ['execute if score #espera eld matches 1.. run scoreboard players remove #espera eld 1', 'scoreboard players set #vivos eld 0', 'execute as @e[tag=eld_onda,distance=..60] run scoreboard players add #vivos eld 1']
+    + [f'execute if score #espera eld matches ..0 if score #vivos eld matches {n} run bossbar set {NS}:arena value {n}' for n in range(len(max(ONDAS, key=len)) + 1)]
+    + [f'execute unless entity @a[distance=..26] run function {NS}:arena_derrota', f'execute if score #onda eld matches 1.. if score #espera eld matches ..0 if score #vivos eld matches 0 run function {NS}:arena_proxima'])
+funcao('arena_proxima', ['scoreboard players add #onda eld 1', f'execute if score #onda eld matches 2 run function {NS}:arena_onda2', f'execute if score #onda eld matches 3 run function {NS}:arena_onda3', f'execute if score #onda eld matches 4 run function {NS}:arena_vitoria'])
+funcao('arena_vitoria', [f'give @a[distance=..26] {COROA} 15', 'title @a[distance=..40] title {"text":"Vitória!","color":"gold"}', aviso(40, 'Os campeões da arena receberam 15 coroas.', 'gold'), som('ui.toast.challenge_complete'), 'scoreboard players set #descanso eld 6000', f'function {NS}:arena_fim'])
+funcao('arena_derrota', ['kill @e[tag=eld_onda]', 'tellraw @a {"text":"A arena venceu desta vez.","color":"gray"}', 'scoreboard players set #descanso eld 400', f'function {NS}:arena_fim'])
+funcao('arena_fim', ['scoreboard players set #onda eld 0', f'bossbar remove {NS}:arena'])
 
 # --- reinos
-funcao('carregar', ['scoreboard objectives add reino trigger'] + [l for k, (n, cor, *_) in REINOS.items() for l in (f'team add {k} {snbt({"text": n})}', f'team modify {k} color {cor}', f'team modify {k} friendlyFire false')])
-funcao('tique', [f'execute as @a[tag=!eld_visto] run function {NS}:chegada', 'scoreboard players enable @a[tag=!eld_jurado] reino'] + [f'execute as @a[tag=!eld_jurado] if score @s reino matches {i} run function {NS}:jurar_{k}' for i, k in enumerate(REINOS, 1)])
+funcao('carregar', ['scoreboard objectives add reino trigger', 'scoreboard objectives add eld dummy'] + [l for k, (n, cor, *_) in REINOS.items() for l in (f'team add {k} {snbt({"text": n})}', f'team modify {k} color {cor}', f'team modify {k} friendlyFire false')])
+funcao('tique', [f'function {NS}:interagir', f'execute as @a[tag=!eld_visto] run function {NS}:chegada', 'scoreboard players enable @a[tag=!eld_jurado] reino'] + [f'execute as @a[tag=!eld_jurado] if score @s reino matches {i} run function {NS}:jurar_{k}' for i, k in enumerate(REINOS, 1)])
 opcoes = [t for i, (n, cor, *_) in enumerate(REINOS.values(), 1) for t in ({'text': f'[{n}]', 'color': cor, 'bold': True, 'click_event': {'action': 'run_command', 'command': f'/trigger reino set {i}'}}, '  ')]
 funcao('chegada', ['tag @s add eld_visto', f'give @s {COROA} 20', 'title @s subtitle {"text":"Reinos de Dragões","color":"aqua"}', 'title @s title {"text":"Eldravar","color":"gold"}',
                    'tellraw @s {"text":"Você chegou a Eldravar com 20 coroas. Escolha seu reino, é para sempre:","color":"yellow"}', 'tellraw @s ' + snbt(['', *opcoes])])
@@ -119,4 +195,4 @@ for q in ('load', 'tick'): grava(f'data/minecraft/tags/function/{q}.json', {'val
 item = lambda i, w, q=0: {'type': 'minecraft:item', 'name': f'{NS}:{i}', 'weight': w, 'quality': q}
 tabela = lambda t, w, q: {'type': 'minecraft:loot_table', 'value': f'minecraft:gameplay/fishing/{t}', 'weight': w, 'quality': q}
 grava('data/minecraft/loot_table/gameplay/fishing.json', {'type': 'minecraft:fishing', 'pools': [{'rolls': 1, 'entries': [tabela('fish', 52, -1), tabela('junk', 8, -2), tabela('treasure', 4, 2), item('carpa_real', 18), item('enguia_da_bruma', 10, 1), item('lucio_de_prata', 6, 1), item('peixe_dragao', 2, 1)]}]})
-print(len(C), 'comandos no castelo;', len(NPCS), 'NPCs;', sum(len(n[5]) for n in NPCS), 'ofertas')
+print(total, 'pedaços do reino;', len(META['pontos']), 'pontos;', len(META['botoes']), 'botões;', len(NPCS), 'NPCs;', sum(len(n[5]) for n in NPCS), 'ofertas')

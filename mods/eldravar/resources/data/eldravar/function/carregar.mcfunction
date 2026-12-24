@@ -1,4 +1,5 @@
 scoreboard objectives add reino trigger
+scoreboard objectives add eld dummy
 team add norvendal {"text": "Norvendal"}
 team modify norvendal color blue
 team modify norvendal friendlyFire false

@@ -9,11 +9,30 @@
 
 Um RPG medieval com dragões para o servidor [moddedMC](https://github.com/devmogged/moddedMC-rust). Jure lealdade a um reino, faça comércio em Pedralva, pesque no lago real e ganhe a confiança de um dragão de tempestade.
 
-> **Ainda não está aberto para jogar.** O que está marcado como testado passou com um jogador automático. Falta ver tudo dentro do Minecraft.
+> **Ainda não está aberto para jogar.** O que está marcado como testado passou com jogadores automáticos. Falta ver tudo dentro do Minecraft.
 
-## Pedralva, a capital
+## O reino de Pedralva
 
-<p align="center"><img src="docs/pedralva.png" alt="Castelo de Pedralva com muralha, torres de telhado azul, mercado e torre principal"></p>
+<p align="center"><img src="docs/reino.jpg" alt="Ilha de Pedralva com castelo na colina, montanha do dragão, vila, plantações e porto"></p>
+
+Uma ilha de 293 × 299 blocos com castelo, vila, montanha do dragão, plantações, porto e florestas.
+
+| Lugar | O que dá para fazer |
+| --- | --- |
+| Praça | Tocar na fonte dos desejos e pegar as missões do dia |
+| Banco | Guardar e sacar coroas |
+| Mercado | Vender e comprar itens de outros jogadores |
+| Casa dos clãs | Criar um clã e cuidar do cofre dele |
+| Arena | Apertar o botão e enfrentar três ondas de inimigos |
+| Castelo | Abrir e fechar o portão e soltar fogos |
+| Montanha | Chamar o Trovaal no altar do ninho |
+| Porto, torre do mago e outros cantos | Achar as 8 relíquias escondidas e ganhar 100 coroas |
+
+<p align="center"><img src="docs/detalhes.jpg" alt="Vistas de perto de lugares do reino"></p>
+
+<details><summary>Ver o mapa de cima</summary><p align="center"><img src="docs/mapa.jpg" alt="Mapa do reino visto de cima"></p></details>
+
+### Moradores
 
 | Quem | O que faz |
 | --- | --- |
@@ -30,6 +49,18 @@ Um RPG medieval com dragões para o servidor [moddedMC](https://github.com/devmo
 🔵 **Norvendal** · 🟡 **Solmar** · 🔴 **Brasmonte**
 
 Quem chega recebe 20 coroas e escolhe um reino. A escolha é definitiva, rende mais 10 coroas, e pessoas do mesmo reino não se ferem.
+
+## Vida no reino
+
+| Comando | Para que serve |
+| --- | --- |
+| `/menu` | Abre tudo em botões |
+| `/spawn`, `/warp`, `/casa` | Viajar pelo mundo |
+| `/saldo`, `/pagar`, `/mercado` | Cuidar do dinheiro |
+| `/terreno` | Comprar e proteger terras |
+| `/cla` | Criar clã, convidar e usar o cofre |
+| `/missao` | Ver e entregar as missões do dia |
+| `/kit` | Pegar os kits |
 
 ## Moeda, peixes e lâminas
 
@@ -55,17 +86,22 @@ O **Peixe-Dragão** é o mais raro do lago e vale 60 coroas.
 ## Evolução
 
 - [x] Trovaal: domar, selar, montar, voar e soltar raio
-- [x] Castelo, lojas, moeda, pesca e reinos
+- [x] Lojas, moeda, pesca e reinos
+- [x] Reino completo com lugares interativos
+- [x] Banco, mercado, terrenos, clãs, casas, kits, missões e VIP
 - [ ] Conferir o visual dentro do Minecraft
 - [ ] Trovaal aparecendo sozinho no mundo
-- [ ] Missões e chefes
+- [ ] Punições, cópias automáticas e eventos com hora marcada
+- [ ] Chefes
 - [ ] Castelos dos três reinos e disputa entre eles
 - [ ] Ovos, filhotes e ninhos
 - [ ] Mais dragões
 
 ## Compilar
 
-Copie as pastas de `mods` para a pasta `mods` do código do moddedMC e rode `scripts\pack-mod.ps1 -Crate eldravar` e `-Crate trovaal`. A taverna usa itens do mod `farmersdelight`, que já vem no moddedMC. Para erguer a capital, use `/function eldravar:fundar` onde quer o centro do castelo. **O comando limpa uma área de 69 × 69 blocos.**
+Copie as pastas de `mods` para a pasta `mods` do código do moddedMC e rode `scripts\pack-mod.ps1 -Crate eldravar` e `-Crate trovaal`. A taverna usa itens do mod `farmersdelight`, que já vem no moddedMC. Para erguer o reino, use `/function eldravar:fundar` no centro, de preferência sobre o mar. **O comando substitui uma área de 293 × 299 blocos.**
+
+O reino foi desenhado em `mods/eldravar/arte/reino.py` com o [minecraft-schematic-lab](https://github.com/SimoneRecchia/minecraft-schematic-lab). O `gerar.py` corta o desenho em pedaços que o servidor consegue colocar.
 
 ## Licença
 

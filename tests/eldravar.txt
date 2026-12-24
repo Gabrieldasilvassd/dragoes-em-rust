@@ -15,18 +15,38 @@ cmd gamemode creative tester
 cmd execute in minecraft:overworld run tp tester 1000.5 150 1000.5
 wait 3
 cmd execute positioned 1000 100 1000 run function eldravar:fundar
-wait 8
-await-cmd 10 ^Test passed && execute if block 1000 111 1000 minecraft:air
-cmd execute if block 989 105 980 minecraft:deepslate_bricks
+# O reino sobe em pedacos e avisa quando termina.
+await 60 reino de Eldravar est
+cmd execute if score #pedacos eld matches 83
+await 5 ^Test passed
+# vila, porto e mar, vistos da praca
+cmd tp tester 1000.5 70 1110.5
+wait 4
+cmd execute if block 1000 66 1097 minecraft:gilded_blackstone
+await 5 ^Test passed
+cmd execute if block 1000 71 1092 minecraft:sea_lantern
+await 5 ^Test passed
+cmd execute if block 1020 62 1190 minecraft:water
 await 5 ^Test passed
 await-cmd 5 Test passed. Count: 7 && execute if entity @e[type=minecraft:villager,tag=eld_npc]
-cmd execute if block 1020 100 1020 minecraft:water
-await 5 ^Test passed
+# A capital nasce protegida e com /spawn marcado.
+cmd deop tester
+cmd gamemode survival tester
+cmd tp tester 1000.5 66 1104.5
+wait 1
+bot dig start 1000 65 1103 up
+wait 2
+bot dig finish
+wait 1
+await-cmd 5 Test failed && execute if block 1000 65 1103 minecraft:air
+bot cmd spawn
+await 5 Viagem em 3 segundos
+wait 4
 # Shift compra o maximo: 3 varas por 24 coroas.
 cmd gamemode survival tester
-cmd tp tester 1012.5 101 1015.5
+cmd tp tester 1003.5 65 1166.5
 wait 2
-bot use-entity minecraft:villager 1012.5 101 1017.5 main
+bot use-entity minecraft:villager 1003.5 65 1168.5 main
 wait 1
 bot inventory-click 30 left
 bot inventory-click 0 left
@@ -36,11 +56,11 @@ wait 1
 bot inventory-close
 await-cmd 5 Found 3 matching && clear tester minecraft:fishing_rod 0
 await-cmd 5 Found 6 matching && clear tester eldravar:coroa 0
-cmd loot give tester fish minecraft:gameplay/fishing 1020 100 1020 minecraft:fishing_rod
+cmd loot give tester fish minecraft:gameplay/fishing 1020 62 1190 minecraft:fishing_rod
 await 5 Dropped 1
 # Vende um Peixe-Dragao ao pescador por 60 coroas.
 cmd item replace entity tester hotbar.1 with eldravar:peixe_dragao
-bot use-entity minecraft:villager 1012.5 101 1017.5 main
+bot use-entity minecraft:villager 1003.5 65 1168.5 main
 wait 1
 bot inventory-click 31 left
 bot inventory-click 0 left
