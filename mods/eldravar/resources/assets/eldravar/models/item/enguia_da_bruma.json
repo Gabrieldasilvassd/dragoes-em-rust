@@ -1,0 +1,6 @@
+{
+ "parent": "minecraft:item/generated",
+ "textures": {
+  "layer0": "eldravar:item/enguia_da_bruma"
+ }
+}

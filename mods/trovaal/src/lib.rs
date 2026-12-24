@@ -55,6 +55,7 @@ struct Vivo {
     velocidade: [f64; 3],
     descer_ate: u64,
     raio_em: Option<u64>,
+    comendo_ate: u64,
 }
 static VIVOS: LazyLock<Mutex<HashMap<i32, Vivo>>> = LazyLock::new(Mutex::default);
 
@@ -210,6 +211,8 @@ fn usar(click: &mut UseMob<'_>) -> UseResult {
                 return UseResult::Fail;
             }
             api.mobs.make_persistent(mob);
+            // Fica parado para a pessoa conseguir dar a próxima.
+            vivos().entry(mob.id()).or_default().comendo_ate = tick_count() + 100;
         }
         if !click.creative {
             click.stack.shrink(1);
@@ -381,6 +384,10 @@ fn passear(api: &Api, world: World<'_>, mob: Entity<'_>, e: &Estado, aqui: [f64;
             }
             return;
         }
+    }
+    if vivos().get(&mob.id()).is_some_and(|v| v.comendo_ate > tick_count()) {
+        api.ai.stop(mob);
+        return;
     }
     let sorteio = |n| mob.world_random_int(n).unwrap_or(0);
     if !api.ai.navigating(mob) && sorteio(6) == 0 {

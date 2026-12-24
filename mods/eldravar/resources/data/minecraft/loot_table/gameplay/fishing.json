@@ -1,0 +1,52 @@
+{
+ "type": "minecraft:fishing",
+ "pools": [
+  {
+   "rolls": 1,
+   "entries": [
+    {
+     "type": "minecraft:loot_table",
+     "value": "minecraft:gameplay/fishing/fish",
+     "weight": 52,
+     "quality": -1
+    },
+    {
+     "type": "minecraft:loot_table",
+     "value": "minecraft:gameplay/fishing/junk",
+     "weight": 8,
+     "quality": -2
+    },
+    {
+     "type": "minecraft:loot_table",
+     "value": "minecraft:gameplay/fishing/treasure",
+     "weight": 4,
+     "quality": 2
+    },
+    {
+     "type": "minecraft:item",
+     "name": "eldravar:carpa_real",
+     "weight": 18,
+     "quality": 0
+    },
+    {
+     "type": "minecraft:item",
+     "name": "eldravar:enguia_da_bruma",
+     "weight": 10,
+     "quality": 1
+    },
+    {
+     "type": "minecraft:item",
+     "name": "eldravar:lucio_de_prata",
+     "weight": 6,
+     "quality": 1
+    },
+    {
+     "type": "minecraft:item",
+     "name": "eldravar:peixe_dragao",
+     "weight": 2,
+     "quality": 1
+    }
+   ]
+  }
+ ]
+}

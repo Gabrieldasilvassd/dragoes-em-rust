@@ -95,7 +95,7 @@ anims = {
  'pairar': clip(1, {**flap(34, 4), **tail(4), 'corpo': still(-16, 0, 0), 'cabeca': still(14, 0, 0), 'perna_e': still(28, 0, 0), 'raiz': ('position', lambda p: (0, -2 * S(p, .1), 0))}),
  'voar': clip(.8, {**flap(26), **tail(5), **tuck, 'pescoco1': still(22, 0, 0)}),
  'planar': clip(3, {**flap(3, 2), **tail(4), **tuck, 'pescoco1': still(26, 0, 0)}),
- 'sentar': clip(3, {**fold, **tail(4), 'raiz': ('position', still(0, -8, 0)), 'perna_e': still(-62, 0, 0), 'perna_pe_e': still(62, 0, 0), 'braco_e': still(-62, 0, 0), 'braco_pe_e': still(62, 0, 0)}),
+ 'sentar': clip(3, {**fold, **tail(4), 'raiz': ('position', still(0, -13, 0)), 'pescoco1': lambda p: (20 + S(p), 0, 0), 'perna_e': still(-82, 0, 0), 'perna_pe_e': still(160, 0, 0), 'braco_e': still(70, 0, 0), 'braco_pe_e': still(12, 0, 0)}),
  'raio': clip(.6, {'mandibula': lambda p: (32 * math.sin(math.pi * p), 0, 0), 'cabeca': lambda p: (-12 * math.sin(math.pi * p), 0, 0)}, False),
 }
 def gira(r): return [round(-r[0], 2) + 0, r[1], round(-r[2], 2) + 0]   # o GeckoLib inverte X e Z em relacao a previa

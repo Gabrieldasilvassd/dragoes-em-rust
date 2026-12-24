@@ -1,0 +1,13 @@
+# Todos os mods do servidor juntos: sobem, um jogador entra e nada quebra.
+mods target/mods/eldravar.mmc target/mods/trovaal.mmc target/mods/farmersdelight.mmc target/mods/lootr.mmc target/mods/corpse.mmc target/mods/compasses.mmc target/mods/small-ships.mmc target/mods/sophisticated-backpacks.mmc target/mods/siege-weapons.mmc target/mods/wayshrine.mmc
+start
+wait 2
+botstart tester
+wait 4
+expect \[bot\] joined as tester
+cmd op tester
+cmd trovaal lista
+await 5 trovaal: 0 carregado
+measure 10
+reject panicked
+stop

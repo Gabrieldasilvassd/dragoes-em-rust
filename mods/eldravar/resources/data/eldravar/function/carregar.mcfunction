@@ -1,0 +1,10 @@
+scoreboard objectives add reino trigger
+team add norvendal {"text": "Norvendal"}
+team modify norvendal color blue
+team modify norvendal friendlyFire false
+team add solmar {"text": "Solmar"}
+team modify solmar color gold
+team modify solmar friendlyFire false
+team add brasmonte {"text": "Brasmonte"}
+team modify brasmonte color red
+team modify brasmonte friendlyFire false

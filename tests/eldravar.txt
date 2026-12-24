@@ -1,0 +1,62 @@
+# Eldravar: chegada, reino, castelo, NPCs, compra, pesca e persistencia.
+mods target/mods/eldravar.mmc target/mods/trovaal.mmc target/mods/farmersdelight.mmc
+start
+wait 1
+reject Failed to|panicked|Unknown function
+botstart tester
+wait 3
+expect \[bot\] joined as tester
+await-cmd 5 Found 20 matching && clear tester eldravar:coroa 0
+bot cmd trigger reino set 1
+await 5 jurou lealdade|with Norvendal
+await-cmd 5 Found 30 matching && clear tester eldravar:coroa 0
+cmd op tester
+cmd gamemode creative tester
+cmd execute in minecraft:overworld run tp tester 1000.5 150 1000.5
+wait 3
+cmd execute positioned 1000 100 1000 run function eldravar:fundar
+wait 8
+await-cmd 10 ^Test passed && execute if block 1000 111 1000 minecraft:air
+cmd execute if block 989 105 980 minecraft:deepslate_bricks
+await 5 ^Test passed
+await-cmd 5 Test passed. Count: 7 && execute if entity @e[type=minecraft:villager,tag=eld_npc]
+cmd execute if block 1020 100 1020 minecraft:water
+await 5 ^Test passed
+# Shift compra o maximo: 3 varas por 24 coroas.
+cmd gamemode survival tester
+cmd tp tester 1012.5 101 1015.5
+wait 2
+bot use-entity minecraft:villager 1012.5 101 1017.5 main
+wait 1
+bot inventory-click 30 left
+bot inventory-click 0 left
+wait 0.5
+bot inventory-click 2 shift-left
+wait 1
+bot inventory-close
+await-cmd 5 Found 3 matching && clear tester minecraft:fishing_rod 0
+await-cmd 5 Found 6 matching && clear tester eldravar:coroa 0
+cmd loot give tester fish minecraft:gameplay/fishing 1020 100 1020 minecraft:fishing_rod
+await 5 Dropped 1
+# Vende um Peixe-Dragao ao pescador por 60 coroas.
+cmd item replace entity tester hotbar.1 with eldravar:peixe_dragao
+bot use-entity minecraft:villager 1012.5 101 1017.5 main
+wait 1
+bot inventory-click 31 left
+bot inventory-click 0 left
+wait 0.5
+bot inventory-click 2 shift-left
+wait 0.5
+bot inventory-close
+await-cmd 5 Found 66 matching && clear tester eldravar:coroa 0
+# Reiniciar nao repete o presente nem perde o reino.
+stop
+start
+wait 2
+botstart tester
+wait 3
+await-cmd 5 Found 66 matching && clear tester eldravar:coroa 0
+cmd team list norvendal
+await 5 has 1 member
+await-cmd 10 Test passed. Count: 7 && execute if entity @e[type=minecraft:villager,tag=eld_npc]
+stop

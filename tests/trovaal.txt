@@ -7,14 +7,17 @@ wait 3
 expect \[bot\] joined as tester
 cmd op tester
 cmd gamemode survival tester
+cmd tp tester 1025.5 101 1022.5
+wait 3
 cmd fill 1010 99 1010 1040 99 1040 minecraft:stone
 cmd fill 1010 100 1010 1040 112 1040 minecraft:air
 cmd tp tester 1025.5 100 1022.5
-wait 2
-cmd trovaal criar 1025 100 1025
-await 5 trovaal: criado #\d+
+wait 1
 cmd item replace entity tester weapon.mainhand with minecraft:glow_berries 10
 wait 1
+cmd trovaal criar 1025 100 1025
+await 5 trovaal: criado #\d+
+wait 0.6
 bot interact minecraft:ravager 1025.5 100 1025.5 main
 wait 1
 cmd trovaal lista
@@ -85,6 +88,7 @@ wait 1
 cmd trovaal lista
 await 5 montado=true pos=\S+,\S+,10[3-9]\d\.\d
 # Raio na direcao do chao.
+cmd fill 1010 99 1045 1040 99 1070 minecraft:stone
 bot look 0 80
 wait 0.5
 bot action trovaal:raio pressed
@@ -92,6 +96,7 @@ wait 0.2
 cmd execute if entity @e[type=minecraft:lightning_bolt]
 await 5 Test passed
 reject panicked
+reject using a placeholder
 stop
 start
 wait 2
