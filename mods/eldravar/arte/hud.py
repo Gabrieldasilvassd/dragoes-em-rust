@@ -77,7 +77,7 @@ def nicho(im, x, y): placa(im, x - .7, y - .7, x + 16.7, y + 16.7, [(0, '#08090c
 h = tela(182, 22); placa(h, 0, 0, 182, 22, [(0, '#050608'), (1, '#050608')], 2.4); placa(h, .5, .5, 181.5, 21.5, ACO, 2.1, 5); moldura(h, 1.15, 1.15, 180.85, 20.85, .5, OURO, 1.7)
 for i in range(9): nicho(h, 3 + 20 * i, 3)
 for i in range(1, 9): losango(h, 1 + 20 * i, 11, .85, ('#fff6cf', '#e0b04e', '#7a5118'))
-salva('hud/hotbar', fim(h))
+salva('hud/hotbar', h.resize((182 * 6, 22 * 6), Image.LANCZOS))  # em 4x o Minecraft 26.3 perde esta imagem ao juntar as texturas e a barra fica rosa
 s = tela(24, 23); moldura(s, 0, 0, 24, 23, 2.7, [(0, '#050608'), (1, '#050608')], 2.6); moldura(s, .5, .5, 23.5, 22.5, 1.9, OURO, 2.2); moldura(s, 1.1, 1.1, 22.9, 21.9, .35, [(0, '#fffbe6'), (1, '#c98f35')], 1.8)
 for x in (1.9, 22.1):
     for y in (1.9, 21.1): losango(s, x, y, 1.15)
@@ -100,7 +100,7 @@ for suf, corpo, filete in (('', ACO, [(0, '#aab4c5'), (1, '#4a5260')]), ('_highl
         for x in (3.6, 196.4): losango(b, x, 10, 1.0, ('#fff6cf', '#e0b04e', '#7a5118') if not suf else ('#ff8d99', '#c4182c', '#5d0713'))
     salva(f'widget/button{suf}', fim(b), {'type': 'nine_slice', 'width': 200, 'height': 20, 'border': 6})
 if __name__ == '__main__':
-    fs = sorted(R.rglob('*.png')); print(len(fs), 'texturas', sum(f.stat().st_size for f in fs) // 1024, 'KB'); assert Image.open(R / 'hud/hotbar.png').size == (728, 88)
+    fs = sorted(R.rglob('*.png')); print(len(fs), 'texturas', sum(f.stat().st_size for f in fs) // 1024, 'KB'); assert Image.open(R / 'hud/hotbar.png').size == (1092, 132)
     p = Image.new('RGBA', (1600, 520), '#6b8f5a')
     def hb(n, x, y, c=None): i = Image.open(R / f'{n}.png').convert('RGBA'); p.alpha_composite(i.crop((0, 0, c * E, i.height)) if c else i, (x * E, y * E))
     hb('hud/hotbar', 10, 95); hb('hud/hotbar_selection', 49, 94); hb('hud/hotbar_offhand_right', 195, 94); hb('hud/experience_bar_background', 10, 87); hb('hud/experience_bar_progress', 10, 87, 110)

@@ -46,11 +46,15 @@ Uma ilha de 293 × 299 blocos com castelo, vila, montanha do dragão, plantaçõ
 
 ## Launcher
 
-<p align="center"><img src="docs/launcher.png" alt="Launcher de Eldravar em pixel art, com castelo ao entardecer, o dragão Trovaal voando e o botão Jogar"></p>
+<p align="center"><img src="docs/launcher.png" alt="Launcher de Eldravar: castelo à noite, painéis escuros com as novidades e o botão Jogar"></p>
 
 O instalador ainda não está aberto para baixar.
 
 Um instalador para Windows que deixa tudo pronto: baixa cada mod do site oficial, confere se o arquivo chegou certo, cria o perfil e abre o launcher oficial do Minecraft, que já entra no servidor. Quando sai uma versão nova, ele se atualiza sozinho. A senha da conta nunca passa por ele, e é preciso ter o Minecraft Java original.
+
+Na aba Shaders dá para ligar um shader com um clique (o MakeUp UltraFast é o recomendado, por ser leve), e na aba Mods e pastas a pessoa arrasta os próprios mods, texturas e shaders.
+
+<p align="center"><img src="docs/hud.jpg" alt="Jogo com o shader leve e a HUD de metal: vida, fome, experiência, barra de itens e barra do desafio da arena"></p>
 
 Para montar o seu, coloque `ip:porta` em `launcher/endereco.txt` e rode `launcher/monta.py`.
 

@@ -6,6 +6,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Text;
+using System.Drawing.Imaging;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -197,51 +198,68 @@ static class Instalador {
 }
 
 class Janela : Form {
-    // Tudo é desenhado em 450x260 e ampliado 2x sem suavizar; a arte de fundo tem 225x130.
-    static readonly Color Ouro = Color.FromArgb(242, 197, 92), Creme = Color.FromArgb(255, 248, 226), Preto = Color.FromArgb(14, 11, 28);
-    readonly Image fundo = Image.FromStream(new MemoryStream(Pacote.Recurso("fundo.png"))); readonly Bitmap tela = new Bitmap(450, 260);
-    static readonly Rectangle botao = new Rectangle(302, 221, 136, 32), fechar = new Rectangle(431, 5, 14, 14), mini = new Rectangle(414, 5, 14, 14), barra = new Rectangle(12, 246, 276, 8);
-    public void Exemplo() { servidor = "Servidor no ar"; luz = Color.FromArgb(96, 214, 110); parte = .62; }
-    static readonly Rectangle abrir = new Rectangle(302, 202, 136, 17), painel = new Rectangle(75, 74, 300, 122);
-    static readonly string[,] Opcoes = { { "Pasta de mods", "mods" }, { "Pasta de texturas", "resourcepacks" }, { "Pasta de shaders", "shaderpacks" }, { "Meus prints", "screenshots" } };
-    // 0 e 1: shaders; 2 a 5: pastas; 6: fechar; 7 e 8: abas
-    static Rectangle Opcao(int i) { return i < 2 ? new Rectangle(283, 103 + i * 36, 80, 22) : i < 6 ? new Rectangle(85 + (i - 2) % 2 * 142, 106 + (i - 2) / 2 * 27, 138, 22) : i == 6 ? new Rectangle(357, 78, 14, 14) : new Rectangle(i == 7 ? 81 : 164, 78, i == 7 ? 80 : 120, 15); }
-    bool aberto, pastas; string shader = ""; bool[] tem = new bool[2]; int emcima = -1;
-    int Qual(Point p) { for (int i = 0; aberto && i < 9; i++) if ((i > 5 || (i > 1) == pastas) && Opcao(i).Contains(p)) return i; return -1; }
-    void Ver() { shader = Pacote.ShaderAtual(mc); tem = new[] { Pacote.TemShader(mc, 0), Pacote.TemShader(mc, 1) }; Invalidate(); }
-    void Personalizar() { aberto = !aberto; Ver(); }
-    void Escolher(int i) {
-        if (i == 6) { Personalizar(); return; } if (i > 6) { pastas = i == 8; Ver(); return; }
-        if (i > 1) { try { Process.Start("explorer.exe", "\"" + Pacote.Pasta(mc, Opcoes[i - 2, 1]) + "\""); } catch (Exception e) { MessageBox.Show(this, e.Message, "Eldravar", MessageBoxButtons.OK, MessageBoxIcon.Warning); } return; }
-        if (ocupado) return; bool desliga = shader == Pacote.Shaders[i][0]; ocupado = true; Invalidate();
-        ThreadPool.QueueUserWorkItem(_ => {
-            string erro = null; try { Pacote.LigarShader(mc, desliga ? -1 : i, (t, p) => Na(() => { texto = t; parte = p; })); } catch (Exception e) { erro = e.Message; }
-            Na(() => { ocupado = false; parte = 0; Ver(); texto = erro != null ? "Não deu para trocar o shader." : desliga ? "Shader desligado." : "Shader ligado. Vale quando o jogo abrir."; if (erro != null) MessageBox.Show(this, erro, "Eldravar", MessageBoxButtons.OK, MessageBoxIcon.Warning); });
-        });
+    // Desenhada em 1000x580 e ampliada conforme a escala do Windows.
+    static readonly Color Branco = Color.FromArgb(244, 243, 240), Cinza = Color.FromArgb(178, 180, 190), Verde = Color.FromArgb(104, 200, 120), Vermelho = Color.FromArgb(232, 96, 92), Claro = Color.FromArgb(236, 233, 226), Tinta = Color.FromArgb(20, 21, 27);
+    static Image Img(string n) { return Image.FromStream(new MemoryStream(Pacote.Recurso(n))); }
+    static Font F(string n, float t, FontStyle s = FontStyle.Regular) { return new Font(n, t, s, GraphicsUnit.Pixel); }
+    readonly Image fundo = Img("fundo.jpg"); readonly Image[] fotos = { Img("card-reino.jpg"), Img("card-arena.jpg"), Img("card-porto.jpg") }; readonly TextureBrush vidro;
+    readonly Font grande = F("Segoe UI Semibold", 25), titulo = F("Segoe UI Semibold", 17), forte = F("Segoe UI Semibold", 14), normal = F("Segoe UI", 13), miudo = F("Segoe UI", 12), icone = F("Segoe MDL2 Assets", 17), pequeno = F("Segoe MDL2 Assets", 11);
+    static readonly string[,] Pastas = { { "Mods", "mods", "Coisas a mais no seu jogo" }, { "Texturas", "resourcepacks", "Muda a aparência dos blocos" }, { "Shaders", "shaderpacks", "Luz, sombra e água" }, { "Meus prints", "screenshots", "As fotos que você tirou no jogo" } };
+    static readonly string[,] Cards = { { "O reino", "Castelo, vila, porto e\ntorre para explorar." }, { "A arena", "Desafios para lutar\nsozinho ou em grupo." }, { "Shader leve", "Luz e água bonitas.\nClique para instalar." } };
+    static readonly string[] Dicas = { "Início", "Shaders", "Mods e pastas" };
+    const int Jogo = 10, Fechar = 11, Mini = 12, Sh = 20, Pa = 30, Card = 42;
+    static readonly int[] Todos = { 0, 1, 2, Jogo, Fechar, Mini, Sh, Sh + 1, Pa, Pa + 1, Pa + 2, Pa + 3, Card };
+    static readonly Rectangle caixa = new Rectangle(738, 386, 238, 170), painel = new Rectangle(92, 64, 620, 492), novidades = new Rectangle(92, 346, 620, 210);
+    readonly string mc; readonly bool instala; readonly float k; int pagina, sobre = -1; bool ocupado; double parte; string texto = "É preciso ter o Minecraft Java original.", servidor = "Vendo o servidor...", shader = ""; Color luz = Color.Gray; bool[] tem = new bool[2];
+
+    static Rectangle R(int i) {
+        if (i < 3) return new Rectangle(24, 72 + i * 48, 40, 40);
+        if (i == Jogo) return new Rectangle(750, 500, 214, 44); if (i == Fechar) return new Rectangle(954, 8, 36, 28); if (i == Mini) return new Rectangle(914, 8, 36, 28);
+        if (i < Pa) return new Rectangle(576, 146 + (i - Sh) * 92, 112, 36); if (i < Pa + 4) return new Rectangle(576, 146 + (i - Pa) * 74, 112, 34);
+        return new Rectangle(novidades.X + 16 + (i - 40) * 199, novidades.Y + 44, 190, 150);
     }
-    void Soltar(string[] arqs) { var erros = new List<string>(); foreach (var a in arqs) try { texto = Pacote.Guardar(mc, a); } catch (Exception e) { erros.Add(e.Message); } Invalidate(); if (erros.Count > 0) MessageBox.Show(this, string.Join("\n", erros), "Eldravar", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
-    public void MostrarPainel(bool p) { aberto = true; pastas = p; tem[0] = true; shader = "MakeUp"; }
-    static Point Meio(Point p) { return new Point(p.X / 2, p.Y / 2); }
-    readonly string mc; readonly bool instala; string texto = "É preciso ter o Minecraft Java original.", servidor = "Vendo o servidor..."; Color luz = Color.Gray; double parte; bool sobre, ocupado;
+    bool Ativo(int i) { return i == Jogo || i == Fechar || i == Mini || !instala && (i < 3 || i >= Sh && i < Pa && pagina == 1 || i >= Pa && i < Card && pagina == 2 || i == Card && pagina == 0); }
+    int Qual(Point p) { p = new Point((int)(p.X / k), (int)(p.Y / k)); foreach (var i in Todos) if (Ativo(i) && R(i).Contains(p)) return i; return -1; }
+
     public Janela(string pasta, bool instalar) {
-        mc = pasta; instala = instalar; if (instala) texto = "Instala só para você. Leva um segundo."; Text = "Eldravar"; AccessibleName = "Launcher de Eldravar"; FormBorderStyle = FormBorderStyle.None; ClientSize = new Size(900, 520); StartPosition = FormStartPosition.CenterScreen; DoubleBuffered = true; KeyPreview = true; AutoScaleMode = AutoScaleMode.None;
-        try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { }
-        Shown += (s, e) => ThreadPool.QueueUserWorkItem(_ => { bool ok = Pacote.NoAr(); Na(() => { servidor = ok ? "Servidor no ar" : "Servidor fora do ar"; luz = ok ? Color.FromArgb(96, 214, 110) : Color.FromArgb(230, 80, 80); }); });
+        mc = pasta; instala = instalar; if (instala) texto = "Instala só para você. Leva um segundo."; Text = "Eldravar"; AccessibleName = "Launcher de Eldravar"; FormBorderStyle = FormBorderStyle.None; AutoScaleMode = AutoScaleMode.None; StartPosition = FormStartPosition.CenterScreen; DoubleBuffered = true; KeyPreview = true;
+        using (var g = Graphics.FromHwnd(IntPtr.Zero)) k = g.DpiX / 96f; var tela = Screen.PrimaryScreen.WorkingArea; k = Math.Min(k, Math.Min(tela.Width / 1000f, tela.Height / 580f)); ClientSize = new Size((int)(1000 * k), (int)(580 * k));
+        using (var c = Forma(new RectangleF(0, 0, ClientSize.Width, ClientSize.Height), 14 * k)) Region = new Region(c);
+        var menor = new Bitmap(50, 29); using (var g = Graphics.FromImage(menor)) { g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.DrawImage(fundo, 0, 0, 50, 29); } // fundo borrado, para os painéis de vidro
+        var borrado = new Bitmap(1000, 580); using (var g = Graphics.FromImage(borrado)) using (var a = new ImageAttributes()) { a.SetWrapMode(WrapMode.TileFlipXY); g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.PixelOffsetMode = PixelOffsetMode.Half; g.DrawImage(menor, new Rectangle(0, 0, 1000, 580), 0, 0, 50, 29, GraphicsUnit.Pixel, a); } vidro = new TextureBrush(borrado);
+        try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { } if (!instala) Ver();
+        Shown += (s, e) => ThreadPool.QueueUserWorkItem(_ => { bool ok = Pacote.NoAr(); Na(() => { servidor = ok ? "Servidor no ar" : "Servidor fora do ar"; luz = ok ? Verde : Vermelho; }); });
         if (!instala) Shown += (s, e) => { // versão nova: baixa, abre o instalador novo e sai
-            ocupado = true; texto = "Procurando atualizações..."; ThreadPool.QueueUserWorkItem(_ => { var n = Pacote.BaixarNovo((t, p) => Na(() => { texto = t; parte = p; })); Na(() => { ocupado = false; if (n != null) { Process.Start(n, "--atualizar"); Close(); return; } parte = 0; texto = "Tudo em dia. É preciso ter o Minecraft Java original."; }); });
+            ocupado = true; texto = "Procurando atualizações..."; ThreadPool.QueueUserWorkItem(_ => { var n = Pacote.BaixarNovo((t, p) => Na(() => { texto = t; parte = p; })); Na(() => { ocupado = false; if (n != null) { Process.Start(n, "--atualizar"); Close(); return; } parte = 0; texto = "Tudo em dia."; }); });
         };
         if (!instala) { AllowDrop = true; DragEnter += (s, e) => { if (e.Data.GetDataPresent(DataFormats.FileDrop)) e.Effect = DragDropEffects.Copy; }; DragDrop += (s, e) => { var f = (string[])e.Data.GetData(DataFormats.FileDrop); BeginInvoke((Action)(() => Soltar(f))); }; }
         FormClosing += (s, e) => { if (ocupado && MessageBox.Show(this, "Ainda estou preparando o jogo. Quer sair mesmo assim?", "Eldravar", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.No) e.Cancel = true; };
     }
+    public void Exemplo(int p) { servidor = "Servidor no ar"; luz = Verde; pagina = p; if (!instala) texto = "Tudo em dia."; tem = new[] { true, false }; shader = "MakeUp"; }
     void Na(Action a) { try { BeginInvoke((Action)(() => { a(); Invalidate(); })); } catch (InvalidOperationException) { } }
-    protected override void OnKeyDown(KeyEventArgs e) { if (e.KeyCode == Keys.Enter) Jogar(); else if (e.KeyCode == Keys.Escape) { if (aberto) Personalizar(); else Close(); } }
-    protected override void OnMouseMove(MouseEventArgs e) {
-        var p = Meio(e.Location); int q = Qual(p); bool s = !(aberto && painel.Contains(p)) && botao.Contains(p), o = !instala && abrir.Contains(p);
-        Cursor = s || o || q >= 0 || fechar.Contains(p) || mini.Contains(p) ? Cursors.Hand : Cursors.Default; int novo = o ? 9 : q; if (s != sobre || novo != emcima) { sobre = s; emcima = novo; Invalidate(); }
+    void Erro(string t) { MessageBox.Show(this, t, "Eldravar", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+    void Ver() { shader = Pacote.ShaderAtual(mc); tem = new[] { Pacote.TemShader(mc, 0), Pacote.TemShader(mc, 1) }; Invalidate(); }
+    void Clicar(int i) {
+        if (i == Jogo) Jogar(); else if (i == Fechar) Close(); else if (i == Mini) WindowState = FormWindowState.Minimized;
+        else if (i >= 0 && i < 3) { pagina = i; Ver(); } else if (i == Card) { pagina = 1; Ver(); }
+        else if (i >= Pa) { try { Process.Start("explorer.exe", "\"" + Pacote.Pasta(mc, Pastas[i - Pa, 1]) + "\""); } catch (Exception e) { Erro(e.Message); } }
+        else if (i >= Sh) Shader(i - Sh);
     }
-    protected override void OnMouseUp(MouseEventArgs e) { if (e.Button != MouseButtons.Left) return; int q = Qual(Meio(e.Location)); if (q >= 0) { Escolher(q); return; } if (aberto && painel.Contains(Meio(e.Location))) return; if (!instala && abrir.Contains(Meio(e.Location))) { Personalizar(); return; } if (botao.Contains(Meio(e.Location))) Jogar(); else if (fechar.Contains(Meio(e.Location))) Close(); else if (mini.Contains(Meio(e.Location))) WindowState = FormWindowState.Minimized; }
+    void Shader(int n) {
+        if (ocupado) return; bool desliga = shader == Pacote.Shaders[n][0]; ocupado = true; Invalidate();
+        ThreadPool.QueueUserWorkItem(_ => {
+            string erro = null; try { Pacote.LigarShader(mc, desliga ? -1 : n, (t, p) => Na(() => { texto = t; parte = p; })); } catch (Exception e) { erro = e.Message; }
+            Na(() => { ocupado = false; parte = 0; Ver(); texto = erro != null ? "Não deu para trocar o shader." : desliga ? "Shader desligado." : "Shader ligado. Vale quando o jogo abrir."; if (erro != null) Erro(erro); });
+        });
+    }
+    void Soltar(string[] arqs) { var erros = new List<string>(); foreach (var a in arqs) try { texto = Pacote.Guardar(mc, a); } catch (Exception e) { erros.Add(e.Message); } Ver(); if (erros.Count > 0) Erro(string.Join("\n", erros)); }
+    protected override void OnKeyDown(KeyEventArgs e) { if (e.KeyCode == Keys.Enter) Jogar(); else if (e.KeyCode == Keys.Escape) { if (pagina > 0) Clicar(0); else Close(); } else if (!instala && e.KeyCode == Keys.Tab) Clicar((pagina + 1) % 3); }
+    protected override bool ProcessDialogKey(Keys t) { if (t == Keys.Tab) { OnKeyDown(new KeyEventArgs(t)); return true; } return base.ProcessDialogKey(t); }
+    protected override void OnMouseMove(MouseEventArgs e) { int q = Qual(e.Location); Cursor = q >= 0 ? Cursors.Hand : Cursors.Default; if (q != sobre) { sobre = q; Invalidate(); } }
+    protected override void OnMouseLeave(EventArgs e) { sobre = -1; Invalidate(); }
+    protected override void OnMouseUp(MouseEventArgs e) { if (e.Button == MouseButtons.Left) Clicar(Qual(e.Location)); }
     protected override void WndProc(ref Message m) { // arrastar pela parte de cima
-        base.WndProc(ref m); if (m.Msg == 0x84) { long l = m.LParam.ToInt64(); var p = PointToClient(new Point((short)(l & 0xffff), (short)((l >> 16) & 0xffff))); if (p.Y < 60 && p.X < 815) m.Result = (IntPtr)2; }
+        base.WndProc(ref m); if (m.Msg == 0x84) { long l = m.LParam.ToInt64(); var p = PointToClient(new Point((short)(l & 0xffff), (short)((l >> 16) & 0xffff))); if (p.Y < 44 * k && Qual(p) < 0) m.Result = (IntPtr)2; }
     }
     void Jogar() {
         if (ocupado) return;
@@ -262,41 +280,41 @@ class Janela : Form {
             Na(() => { ocupado = false; parte = erro == null ? 1 : 0; texto = erro == null ? fim : "Não terminou. Clique em JOGAR para tentar de novo."; if (erro != null) MessageBox.Show(this, erro, "Eldravar", MessageBoxButtons.OK, MessageBoxIcon.Warning); });
         });
     }
-    static void Caixa(Graphics g, Rectangle r, Color c) { using (var b = new SolidBrush(c)) g.FillRectangle(b, r); }
-    static void Botao(Graphics g, Rectangle r, Color meio, Color luz, Color sombra, Color borda) {
-        Caixa(g, r, Preto); r.Inflate(-1, -1); Caixa(g, r, borda); r.Inflate(-1, -1); Caixa(g, r, meio);
-        var q = new Random(9); for (int i = 0; i < r.Width * r.Height / 26; i++) Caixa(g, new Rectangle(r.X + q.Next(r.Width - 4), r.Y + q.Next(r.Height), q.Next(2, 5), 1), Color.FromArgb(q.Next(14, 40), q.Next(2) == 0 ? Color.White : Color.Black));
-        Caixa(g, new Rectangle(r.X, r.Y, r.Width, 1), luz); Caixa(g, new Rectangle(r.X, r.Y, 1, r.Height), luz); Caixa(g, new Rectangle(r.X, r.Bottom - 2, r.Width, 2), sombra);
-    }
-    static void Letras(Graphics g, string t, Font f, Color c, int x, int y) { using (var s = new SolidBrush(Preto)) using (var b = new SolidBrush(c)) { g.DrawString(t, f, s, x + 1, y + 1, StringFormat.GenericTypographic); g.DrawString(t, f, b, x, y, StringFormat.GenericTypographic); } }
-    static void Pedra(Graphics g, Rectangle r, string t, Font f, bool viva) { Botao(g, r, viva ? Color.FromArgb(116, 120, 142) : Color.FromArgb(86, 88, 106), Color.FromArgb(156, 160, 180), Color.FromArgb(54, 56, 70), viva ? Color.White : Color.FromArgb(70, 72, 88)); NoMeio(g, t, f, viva ? Color.White : Creme, r); }
-    static void NoMeio(Graphics g, string t, Font f, Color c, Rectangle r) { var m = g.MeasureString(t, f, 999, StringFormat.GenericTypographic); Letras(g, t, f, c, r.X + (int)(r.Width - m.Width) / 2, r.Y + (int)(r.Height - m.Height) / 2); }
+    static GraphicsPath Forma(RectangleF r, float raio) { var p = new GraphicsPath(); float d = raio * 2; p.AddArc(r.X, r.Y, d, d, 180, 90); p.AddArc(r.Right - d, r.Y, d, d, 270, 90); p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90); p.AddArc(r.X, r.Bottom - d, d, d, 90, 90); p.CloseFigure(); return p; }
+    static void Cheio(Graphics g, RectangleF r, float raio, Color c) { using (var p = Forma(r, raio)) using (var b = new SolidBrush(c)) g.FillPath(b, p); }
+    void Vidro(Graphics g, Rectangle r) { using (var p = Forma(r, 14)) using (var b = new SolidBrush(Color.FromArgb(150, 12, 13, 19))) using (var c = new Pen(Color.FromArgb(38, 255, 255, 255))) { g.FillPath(vidro, p); g.FillPath(b, p); g.DrawPath(c, p); } }
+    static void T(Graphics g, string t, Font f, Color c, float x, float y) { using (var b = new SolidBrush(c)) g.DrawString(t, f, b, x, y, StringFormat.GenericTypographic); }
+    static void Meio(Graphics g, string t, Font f, Color c, Rectangle r) { using (var b = new SolidBrush(c)) using (var s = new StringFormat(StringFormat.GenericTypographic) { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center }) g.DrawString(t, f, b, r, s); }
+    void Botao(Graphics g, int i, string t, bool aceso) { bool v = sobre == i; Cheio(g, R(i), 9, aceso ? Color.FromArgb(v ? 255 : 236, Claro) : Color.FromArgb(v ? 60 : 34, 255, 255, 255)); Meio(g, t, forte, aceso ? Tinta : Branco, R(i)); }
     protected override void OnPaint(PaintEventArgs e) {
-        using (var g = Graphics.FromImage(tela)) using (var nor = new Font("Tahoma", 11, FontStyle.Regular, GraphicsUnit.Pixel)) using (var neg = new Font("Tahoma", 11, FontStyle.Bold, GraphicsUnit.Pixel)) using (var bot = new Font("Tahoma", 19, FontStyle.Bold, GraphicsUnit.Pixel)) {
-            g.TextRenderingHint = TextRenderingHint.SingleBitPerPixelGridFit; g.InterpolationMode = InterpolationMode.NearestNeighbor; g.PixelOffsetMode = PixelOffsetMode.Half; g.DrawImage(fundo, new Rectangle(0, 0, 450, 260), 0, 0, 225, 130, GraphicsUnit.Pixel); g.PixelOffsetMode = PixelOffsetMode.None;
-            Letras(g, "Reinos de Dragões", neg, Creme, 18, 62);
-            Caixa(g, new Rectangle(12, 221, 7, 7), Preto); Caixa(g, new Rectangle(13, 222, 5, 5), luz); Letras(g, servidor, nor, Creme, 23, 218); Letras(g, texto, nor, Color.FromArgb(214, 208, 232), 12, 231);
-            Caixa(g, barra, Preto); Caixa(g, new Rectangle(barra.X + 1, barra.Y + 1, barra.Width - 2, barra.Height - 2), Color.FromArgb(44, 40, 62)); int w = (int)((barra.Width - 2) * parte);
-            Caixa(g, new Rectangle(barra.X + 1, barra.Y + 1, w, 6), Color.FromArgb(94, 190, 58)); Caixa(g, new Rectangle(barra.X + 1, barra.Y + 1, w, 2), Color.FromArgb(182, 244, 120)); Caixa(g, new Rectangle(barra.X + 1, barra.Bottom - 2, w, 1), Color.FromArgb(48, 112, 36));
-            for (int i = 1; i < 12; i++) Caixa(g, new Rectangle(barra.X + i * 23, barra.Y + 1, 1, 6), Color.FromArgb(120, Preto));
-            bool viva = sobre && !ocupado; if (ocupado) Botao(g, botao, Color.FromArgb(70, 70, 84), Color.FromArgb(104, 104, 120), Color.FromArgb(46, 46, 58), Color.FromArgb(90, 90, 104)); else Botao(g, botao, viva ? Color.FromArgb(104, 178, 66) : Color.FromArgb(82, 150, 54), viva ? Color.FromArgb(196, 246, 140) : Color.FromArgb(150, 214, 98), Color.FromArgb(44, 92, 34), viva ? Color.White : Ouro);
-            NoMeio(g, ocupado ? "PREPARANDO" : instala ? "INSTALAR" : "JOGAR", ocupado ? neg : bot, ocupado ? Color.Silver : Color.White, botao);
-            if (!instala) Pedra(g, abrir, "PERSONALIZAR", neg, emcima == 9);
-            if (aberto) {
-                Caixa(g, painel, Preto); var q = painel; q.Inflate(-1, -1); Caixa(g, q, Ouro); q.Inflate(-1, -1); Caixa(g, q, Color.FromArgb(38, 33, 58)); var claro = Color.FromArgb(214, 208, 232);
-                for (int i = 7; i < 9; i++) { bool esta = pastas == (i == 8); if (esta) Caixa(g, new Rectangle(Opcao(i).X, Opcao(i).Bottom, Opcao(i).Width, 2), Ouro); NoMeio(g, i == 7 ? "Shaders" : "Mods e pastas", neg, esta || emcima == i ? Color.White : Color.FromArgb(160, 154, 186), Opcao(i)); }
-                Pedra(g, Opcao(6), "x", neg, emcima == 6);
-                if (pastas) for (int i = 2; i < 6; i++) Pedra(g, Opcao(i), Opcoes[i - 2, 0], nor, emcima == i);
-                else for (int i = 0; i < 2; i++) {
-                    int y = 99 + i * 36; Caixa(g, new Rectangle(81, y, 288, 32), Color.FromArgb(56, 49, 82)); Letras(g, Pacote.Shaders[i][0], neg, Color.White, 87, y + 2); if (i == 0) Letras(g, "RECOMENDADO", neg, Ouro, 142, y + 2); Letras(g, Pacote.Shaders[i][2], nor, claro, 87, y + 16);
-                    bool on = shader == Pacote.Shaders[i][0]; if (on) { Botao(g, Opcao(i), Color.FromArgb(82, 150, 54), Color.FromArgb(150, 214, 98), Color.FromArgb(44, 92, 34), emcima == i ? Color.White : Color.FromArgb(48, 92, 40)); NoMeio(g, emcima == i ? "DESLIGAR" : "LIGADO", neg, Color.White, Opcao(i)); } else Pedra(g, Opcao(i), tem[i] ? "LIGAR" : "INSTALAR", neg, emcima == i);
-                }
-                NoMeio(g, pastas ? "Ou arraste um mod ou textura para cá" : "Tem outro shader? Arraste o .zip para cá", nor, claro, new Rectangle(85, 173, 280, 18));
-            }
-            Botao(g, mini, Color.FromArgb(92, 94, 110), Color.FromArgb(150, 152, 168), Color.FromArgb(56, 58, 72), Color.FromArgb(70, 72, 88)); Caixa(g, new Rectangle(mini.X + 4, mini.Y + 8, 6, 2), Color.White);
-            Botao(g, fechar, Color.FromArgb(176, 40, 52), Color.FromArgb(236, 110, 118), Color.FromArgb(112, 20, 34), Color.FromArgb(130, 26, 40)); for (int i = 0; i < 6; i++) { Caixa(g, new Rectangle(fechar.X + 4 + i, fechar.Y + 4 + i, 1, 1), Color.White); Caixa(g, new Rectangle(fechar.X + 9 - i, fechar.Y + 4 + i, 1, 1), Color.White); }
+        var g = e.Graphics; g.ScaleTransform(k, k); g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.DrawImage(fundo, 0, 0, 1000, 580); g.SmoothingMode = SmoothingMode.AntiAlias; g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+        T(g, "Eldravar", forte, Branco, 24, 14); T(g, "Reinos de Dragões", normal, Cinza, 92, 15);
+        foreach (var i in new[] { Mini, Fechar }) { if (sobre == i) Cheio(g, R(i), 7, i == Fechar ? Color.FromArgb(200, 196, 52, 60) : Color.FromArgb(50, 255, 255, 255)); Meio(g, i == Mini ? "\uE921" : "\uE8BB", pequeno, Branco, R(i)); }
+        if (!instala) {
+            Vidro(g, new Rectangle(16, 64, 56, 152)); for (int i = 0; i < 3; i++) { if (pagina == i || sobre == i) Cheio(g, R(i), 10, Color.FromArgb(pagina == i ? 54 : 26, 255, 255, 255)); Meio(g, i == 0 ? "\uE80F" : i == 1 ? "\uE706" : "\uE8B7", icone, pagina == i ? Color.White : Cinza, R(i)); }
         }
-        e.Graphics.InterpolationMode = InterpolationMode.NearestNeighbor; e.Graphics.PixelOffsetMode = PixelOffsetMode.Half; e.Graphics.DrawImage(tela, new Rectangle(0, 0, 900, 520), 0, 0, 450, 260, GraphicsUnit.Pixel);
+        if (pagina == 0) {
+            Vidro(g, novidades); T(g, "Em Eldravar", titulo, Branco, novidades.X + 18, novidades.Y + 12);
+            for (int i = 0; i < 3; i++) {
+                var r = R(40 + i); using (var p = Forma(r, 10)) { var s = g.Save(); g.SetClip(p, CombineMode.Intersect); g.DrawImage(fotos[i], r.X, r.Y, 190, 95); using (var b = new SolidBrush(Color.FromArgb(235, 19, 20, 28))) g.FillRectangle(b, r.X, r.Y + 84, 190, 66); g.Restore(s); using (var c = new Pen(Color.FromArgb(sobre == 40 + i ? 130 : 32, 255, 255, 255))) g.DrawPath(c, p); }
+                T(g, Cards[i, 0], forte, Branco, r.X + 12, r.Y + 90); T(g, i == 2 && instala ? "Luz e água bonitas,\nliga pelo launcher." : Cards[i, 1], miudo, Cinza, r.X + 12, r.Y + 111);
+            }
+        } else {
+            Vidro(g, painel); T(g, Dicas[pagina], grande, Branco, painel.X + 24, painel.Y + 18);
+            for (int i = 0; i < (pagina == 1 ? 2 : 4); i++) {
+                var r = R(pagina == 1 ? Sh + i : Pa + i); int a = pagina == 1 ? 76 : 62, y = r.Y + r.Height / 2 - a / 2; Cheio(g, new Rectangle(painel.X + 14, y, painel.Width - 28, a), 11, Color.FromArgb(20, 255, 255, 255));
+                T(g, pagina == 1 ? Pacote.Shaders[i][0] : Pastas[i, 0], titulo, Branco, painel.X + 32, r.Y + r.Height / 2 - 24); T(g, pagina == 1 ? Pacote.Shaders[i][2] : Pastas[i, 2], normal, Cinza, painel.X + 32, r.Y + r.Height / 2 + 3);
+                if (pagina == 2) { Botao(g, Pa + i, "Abrir pasta", false); continue; }
+                if (i == 0) { var q = new Rectangle(painel.X + 104, r.Y - 5, 96, 20); Cheio(g, q, 10, Color.FromArgb(46, 242, 200, 120)); Meio(g, "Recomendado", miudo, Color.FromArgb(246, 212, 146), q); }
+                bool on = shader == Pacote.Shaders[i][0]; Botao(g, Sh + i, on ? sobre == Sh + i ? "Desligar" : "Ligado" : tem[i] ? "Ligar" : "Instalar", !on);
+            }
+            T(g, pagina == 1 ? "Tem outro shader? Arraste o arquivo .zip para esta janela." : "Também dá para arrastar um mod, textura ou shader para esta janela.", normal, Cinza, painel.X + 24, painel.Bottom - 38);
+            if (pagina == 1) T(g, "O shader deixa o jogo mais bonito e usa a placa de vídeo. Se pesar, é só desligar aqui.", normal, Cinza, painel.X + 24, painel.Y + 262);
+        }
+        Vidro(g, caixa); T(g, "Eldravar", grande, Branco, caixa.X + 18, caixa.Y + 12); using (var b = new SolidBrush(luz)) g.FillEllipse(b, caixa.X + 19, caixa.Y + 54, 8, 8); T(g, servidor, normal, Branco, caixa.X + 33, caixa.Y + 48);
+        using (var b = new SolidBrush(Cinza)) using (var s = new StringFormat(StringFormat.GenericTypographic) { Trimming = StringTrimming.EllipsisCharacter }) g.DrawString(texto, miudo, b, new RectangleF(caixa.X + 18, caixa.Y + 71, 204, 36), s);
+        var j = R(Jogo); if (!ocupado) { Cheio(g, j, 10, sobre == Jogo ? Color.White : Claro); Meio(g, instala ? "Instalar" : "Jogar", titulo, Tinta, j); return; }
+        Cheio(g, j, 10, Color.FromArgb(40, 255, 255, 255)); if (parte > 0.05) Cheio(g, new RectangleF(j.X, j.Y, (float)(j.Width * Math.Min(1, parte)), j.Height), 10, Color.FromArgb(70, 255, 255, 255)); Meio(g, parte > 0 ? "Preparando " + (int)(parte * 100) + "%" : "Um instante...", forte, Branco, j);
     }
 }
 
@@ -317,7 +335,7 @@ static class Programa {
                 File.WriteAllText(log, "OK"); return 0; } catch (Exception e) { File.WriteAllText(log, e.ToString()); return 1; }
         }
         SetProcessDPIAware(); Application.EnableVisualStyles();
-        if (a.Length == 3 && a[0] == "--foto") { using (var j = new Janela(mc, a[2] == "instalar")) using (var b = new Bitmap(900, 520)) { j.CreateControl(); j.Exemplo(); if (a[2] == "shaders" || a[2] == "pastas") j.MostrarPainel(a[2] == "pastas"); j.DrawToBitmap(b, new Rectangle(0, 0, 900, 520)); b.Save(a[1]); } return 0; }
+        if (a.Length == 3 && a[0] == "--foto") { using (var j = new Janela(mc, a[2] == "instalar")) using (var b = new Bitmap(j.ClientSize.Width, j.ClientSize.Height)) { j.CreateControl(); j.Exemplo(a[2] == "shaders" ? 1 : a[2] == "pastas" ? 2 : 0); j.DrawToBitmap(b, new Rectangle(Point.Empty, b.Size)); b.Save(a[1]); } return 0; }
         if (a.Contains("--desinstalar")) { Instalador.Desinstalar(mc); return 0; }
         if (a.Contains("--atualizar")) { try { Process.Start(Instalador.Instalar(Application.ExecutablePath, false)); return 0; } catch (Exception e) { MessageBox.Show("Não consegui atualizar: " + e.Message, "Eldravar"); return 1; } }
         bool novo; using (new Mutex(true, Instalador.Instalado ? "EldravarLauncher" : "EldravarInstalador", out novo)) { if (novo) Application.Run(new Janela(mc, !Instalador.Instalado)); } return 0;
