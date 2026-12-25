@@ -1,3 +1,7 @@
++|25/12|Golpes animados|Espadas, machados e outras armas ganham golpes próprios, e um golpe pode acertar vários inimigos.
++|25/12|Seu primeiro dragão|Sete missões com Maelis, em Pedralva, do primeiro monstro ao primeiro voo. Use /jornada.
++|25/12|Reinos com gente|Um morador em cada serviço: banco, mercado, missões, viagens e comida.
++|25/12|Reinos seguros|Monstros não ficam nos reinos e ninguém quebra as construções.
 +|25/12|Torres dos Reis|Torres soltas pelo mundo, com 20 andares, selos, armadilhas, salas secretas e um chefe em cada andar.
 +|25/12|Cartas de poder|Venceu o andar? Três cartas viram na tela e você escolhe uma melhoria para o próximo.
 +|25/12|Renascer na torre|Caiu? Sacrifique um ovo ou um dragão para voltar no andar que quiser, ou recomece do primeiro.
