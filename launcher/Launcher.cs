@@ -20,7 +20,7 @@ using System.Web.Script.Serialization;
 using System.Windows.Forms;
 using Microsoft.Win32;
 [assembly: AssemblyTitle("Eldravar - Reinos de Dragões")]
-[assembly: AssemblyVersion("1.2.1.0")]
+[assembly: AssemblyVersion("1.2.2.0")]
 
 class Item { public string Caminho, Sha, Url; public long Tamanho; }
 class Aviso : Exception { public Aviso(string m) : base(m) { } }
@@ -114,7 +114,7 @@ static class Pacote {
         var op = Path.Combine(jogo, "options.txt");
         if (!File.Exists(op)) File.WriteAllText(op, "lang:pt_br\nresourcePacks:[\"vanilla\"" + string.Concat(itens.Where(i => i.Caminho.StartsWith("resourcepacks/")).Select(i => ",\"file/" + i.Caminho.Substring(14) + "\"")) + "]\n");
         else LigarNovos(op, novos.Except(antes));
-        var sv = Path.Combine(jogo, "servers.dat"); if (Endereco != "" && !File.Exists(sv)) File.WriteAllBytes(sv, Servidores());
+        ArrumarServidor(jogo);
     }
     // Liga só os pacotes que acabaram de entrar na lista; o que a pessoa desligou antes continua desligado.
     static void LigarNovos(string op, IEnumerable<string> novos) {
@@ -146,6 +146,32 @@ static class Pacote {
         if (pasta == null) throw new Aviso(Path.GetFileName(arq) + " não é um mod de Fabric, um pacote de textura nem um shader.");
         var d = Path.Combine(mc, "eldravar", pasta); Directory.CreateDirectory(d); try { File.Copy(arq, Path.Combine(d, Path.GetFileName(arq)), true); } catch (IOException) { throw new Aviso("Não consegui copiar. Se o Minecraft estiver aberto, feche e tente de novo."); }
         return pasta == "mods" ? "Mod adicionado. Ele entra no próximo JOGAR." : pasta == "shaderpacks" ? "Shader adicionado. Escolha no jogo, em Vídeo." : "Textura adicionada. Ative no jogo, em Pacotes.";
+    }
+    // Mantém "Eldravar" da lista do Multijogador no endereço atual: é por ela que se volta depois de desconectar. Os outros servidores não mudam.
+    public static void ArrumarServidor(string jogo) {
+        if (Endereco == "") return;
+        var sv = Path.Combine(jogo, "servers.dat"); if (!File.Exists(sv)) { File.WriteAllBytes(sv, Servidores()); return; }
+        var d = File.ReadAllBytes(sv); var novo = TrocarEndereco(d, Endereco); if (novo == null) return;
+        File.WriteAllBytes(sv + ".novo", novo); File.Copy(sv, sv + ".antes-eldravar", true); File.Delete(sv); File.Move(sv + ".novo", sv);
+    }
+    // Devolve null quando já está certo ou quando o arquivo tem algo que não conhecemos: aí é melhor não mexer.
+    public static byte[] TrocarEndereco(byte[] d, string certo) {
+        var ini = new byte[] { 10, 0, 0, 9, 0, 7, 115, 101, 114, 118, 101, 114, 115, 10 }; if (d.Length < 19 || !d.Take(14).SequenceEqual(ini)) return null;
+        try {
+            int p = 14; Func<int> curto = () => { p += 2; return d[p - 2] << 8 | d[p - 1]; }; Func<string> texto = () => { int n = curto(); p += n; return Encoding.UTF8.GetString(d, p - n, n); };
+            int quantos = d[p] << 24 | d[p + 1] << 16 | d[p + 2] << 8 | d[p + 3]; p += 4;
+            for (int i = 0; i < quantos; i++) {
+                string nome = "", ip = null; int onde = 0, tam = 0;
+                for (int tipo; (tipo = d[p++]) != 0;) {
+                    var chave = texto(); if (tipo == 1) { p++; continue; } if (tipo != 8) return null;
+                    int antes = p; var v = texto(); if (chave == "name") nome = v; if (chave == "ip") { ip = v; onde = antes; tam = p - antes; }
+                }
+                if (nome != "Eldravar" || ip == null) continue;
+                if (ip == certo) return null;
+                var u = Encoding.UTF8.GetBytes(certo); return d.Take(onde).Concat(new[] { (byte)(u.Length >> 8), (byte)u.Length }).Concat(u).Concat(d.Skip(onde + tam)).ToArray();
+            }
+        } catch (IndexOutOfRangeException) { } catch (ArgumentException) { }
+        return null;
     }
     static byte[] Servidores() {
         var m = new MemoryStream(); Action<byte[]> b = x => m.Write(x, 0, x.Length); Action<string> s = x => { var u = Encoding.UTF8.GetBytes(x); b(new[] { (byte)(u.Length >> 8), (byte)u.Length }); b(u); };
@@ -359,6 +385,11 @@ static class Programa {
             try { foreach (var ruim in new[] { "mods/../x.jar|" + new string('a', 128) + "|1|interno", "mods/x.jar|" + new string('a', 128) + "|1|http://cdn.modrinth.com/x", "mods/x.jar|" + new string('a', 128) + "|1|https://evil.com/x", "x.exe|" + new string('a', 128) + "|1|interno" }) { bool passou = true; try { Pacote.Ler(ruim); } catch (InvalidDataException) { passou = false; } if (passou) throw new Exception("lista perigosa aceita: " + ruim); }
                 if (Pacote.LerNovidades("lixo\n~|3/4|A|b\n+|hoje|C|d\n?|x|y|z").Count != 2 || Pacote.Andamento("3/4") != 0.75 || Pacote.Andamento("9/0") != 0 || Pacote.Andamento("9/3") != 1 || Pacote.Novidades(false).Count == 0) throw new Exception("novidades lidas errado");
                 Pacote.Instalar(a[1], (t, p) => { }); Pacote.Perfil(a[1]);
+                if (Pacote.Endereco != "") { // lista de servidores: troca só o endereço velho de Eldravar
+                    var sv = Path.Combine(a[1], "eldravar", "servers.dat"); var certo = File.ReadAllBytes(sv); var velho = Pacote.TrocarEndereco(certo, "antigo.exemplo:25565");
+                    if (velho == null || velho.SequenceEqual(certo) || Pacote.TrocarEndereco(velho, "antigo.exemplo:25565") != null || Pacote.TrocarEndereco(velho.Take(40).ToArray(), "x:1") != null) throw new Exception("leitura da lista de servidores");
+                    File.WriteAllBytes(sv, velho); Pacote.Instalar(a[1], (t, p) => { }); if (!File.ReadAllBytes(sv).SequenceEqual(certo)) throw new Exception("lista de servidores não corrigida");
+                }
                 var op = Path.Combine(a[1], "eldravar", "options.txt"); var reg = Path.Combine(a[1], "eldravar", "instalados.txt"); var ultimo = File.ReadAllLines(reg).Last(x => x.StartsWith("resourcepacks/")); // atualização: liga o pacote novo e respeita o desligado
                 File.WriteAllText(op, "fov:0.5\nresourcePacks:[\"vanilla\"]\n"); File.WriteAllLines(reg, File.ReadAllLines(reg).Where(x => x != ultimo)); Pacote.Instalar(a[1], (t, p) => { });
                 if (File.ReadAllText(op).Replace("\r", "") != "fov:0.5\nresourcePacks:[\"vanilla\",\"file/" + ultimo.Substring(14) + "\"]\n") throw new Exception("pacote novo não ligou direito");

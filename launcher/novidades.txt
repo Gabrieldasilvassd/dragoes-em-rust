@@ -1,4 +1,6 @@
 -||Disputa entre reinos|Norvendal, Solmar e Brasmonte medindo forças.
++|25/12|Voltar ao servidor|Desconectou? Entre de novo pelo Multijogador, sem fechar o jogo.
++|25/12|Loja de efeitos|Use /efeitos: 71 rastros, auras, asas e golpes. Experimente de graça antes de comprar.
 +|25/12|Efeitos especiais|Raios, molécula, galáxia, dragão serpente e mais 13 em /efeitos.
 +|25/12|Lobby gigante|Use /lobby: sem luta e sem fome, com três minigames e portais para todas as ilhas.
 +|25/12|Farm e evolução|Cace em /pve, junte material e suba 20 níveis em /evoluir.
