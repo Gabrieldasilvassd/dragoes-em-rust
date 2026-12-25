@@ -1,18 +1,20 @@
 //! O que acontece nas ilhas do céu: viagem, proteção, caça, evolução, masmorra, duelo, jogos do lobby, roleta, enfeites e o livro do operador.
 use super::*;
-use crate::formas;
+use crate::{formas, movimentos};
 use crate::zonas::{self, BOSQUE, CHAO, CHEGADAS_PVP, CORACAO, DUELO, ENFEITES, Enfeite, FORNALHA, GIRO, LOBBY, MASMORRA, MATERIAIS, MONSTROS, Monstro, NIVEL_FINAL, PVP, Premio, RODA, TIPOS, TITULOS, ZONAS};
-use moddedmc_api::{abi::{SOUND_NEUTRAL, heightmap}, effects::ParticleOption, mobs::{AttributeModifiers, AttributeOperation, SpawnEggs}};
+use moddedmc_api::{abi::{SOUND_NEUTRAL, heightmap}, effects::ParticleOption, mobs::{AttributeModifiers, AttributeOperation, SpawnEggs}, stacks::{ItemInterpolation, ItemTransforms}};
 
 pub(super) struct Extra {
     ovos: SpawnEggs,
     forca: AttributeModifiers,
+    modelos: ItemTransforms,
+    giros: ItemInterpolation,
 }
 static EXTRA: OnceLock<Extra> = OnceLock::new();
 pub(super) fn start() -> Result<(), InterfaceUnavailable> {
     let ovos = mobs::require_spawn_eggs()?;
     ovos.require_spawn()?;
-    let _ = EXTRA.set(Extra { ovos, forca: mobs::require_attribute_modifiers()? });
+    let _ = EXTRA.set(Extra { ovos, forca: mobs::require_attribute_modifiers()?, modelos: stacks::require_item_transforms()?, giros: stacks::require_item_interpolation()? });
     Ok(())
 }
 
@@ -38,8 +40,10 @@ static LUZ: Mutex<Option<Luz>> = Mutex::new(None);
 /// Corrida da Torre: última plataforma de controle e quando começou.
 static TORRE: Mutex<BTreeMap<Id, (usize, u64)>> = Mutex::new(BTreeMap::new());
 /// Enfeites em uso, lidos do registro de tempos em tempos para não abrir os dados a cada tique.
-type Roupa = ([Option<&'static Enfeite>; 4], bool);
+type Roupa = ([Option<&'static Enfeite>; 5], bool);
 static VESTIDOS: Mutex<BTreeMap<Id, Roupa>> = Mutex::new(BTreeMap::new());
+/// Quem está experimentando um efeito da loja, e até que tique.
+static PROVAS: Mutex<BTreeMap<Id, (&'static Enfeite, u64)>> = Mutex::new(BTreeMap::new());
 
 fn sorte(n: u64) -> u64 {
     use std::hash::{BuildHasher, Hasher};
@@ -116,6 +120,13 @@ fn diario(d: &mut Dados, id: &str, jogo: &str, valor: u64) -> Result<u64, String
 pub(super) fn comando(world: World<'_>, q: &Quem<'_>, pos: [f64; 3], raiz: &str, sub: &str, args: &[&str]) -> Res {
     match (raiz, sub) {
         ("lobby", _) => viajar(q, pos, chegada(LOBBY)),
+        ("mundo", _) => {
+            if world.dimension_id() == Some(SUPERFICIE) && zonas::em(pos).is_none() {
+                return Err("Você já está no mundo aberto.".into());
+            }
+            let l = ver(world, |d| d.contas.get(&q.id).and_then(|c| c.saida.clone()).or_else(|| d.warps.get("spawn").cloned()))?.ok_or("A capital ainda não foi marcada.")?;
+            viajar(q, pos, l)
+        }
         ("ir" | "pve", nome) if !nome.is_empty() => entrar(world, q, pos, ZONAS.iter().position(|z| z.chave == nome).ok_or("Áreas: bosque, cripta, fornalha.")?),
         ("pvp", _) => entrar(world, q, pos, PVP),
         ("dungeon", "comecar") => comecar_masmorra(world, q, pos),
@@ -194,28 +205,15 @@ fn fortalecer(e: Entity<'_>, nivel: usize) {
 // --- enfeites
 fn efeitos(world: World<'_>, q: &Quem<'_>, sub: &str, args: &[&str]) -> Res {
     let eu = q.id.as_str();
-    let (meus, uso, nivel, discreto) = ver(world, |d| d.contas.get(eu).map(|c| (c.enfeites.clone(), [&c.uso[0], &c.uso[1], &c.uso[2], &c.especial].map(Clone::clone), c.evolucao, c.discreto)).unwrap_or_default())?;
-    if let Some(tipo) = TIPOS.iter().position(|t| t.0 == sub) {
-        let (mut corpo, mut v) = (String::from("Escolha um que já é seu ou compre com coroas guardadas."), Vec::new());
-        for e in ENFEITES.iter().filter(|e| e.tipo == tipo) {
-            if meus.contains(e.chave) {
-                v.push((format!("Usar {}", e.nome), format!("efeitos/usar/{}", e.chave)));
-            } else if e.preco == 0 {
-                corpo += &format!("\n{}: só na roleta", e.nome);
-            } else if nivel < e.nivel {
-                corpo += &format!("\n{}: {} coroas, a partir do nível {}", e.nome, e.preco, e.nivel);
-            } else {
-                v.push((format!("Comprar {}: {} coroas", e.nome, e.preco), format!("efeitos/comprar/{}", e.chave)));
-            }
-        }
-        v.push(("Tirar".into(), format!("efeitos/tirar/{sub}")));
-        v.push(("Voltar".into(), "efeitos".into()));
-        return mostrar(q, TIPOS[tipo].1, corpo, &v);
+    if let Some(aba) = TIPOS.iter().position(|t| t.0 == sub).or_else(|| sub.is_empty().then_some(0)) {
+        return loja::abrir(world, &q.player, eu, aba, None);
     }
+    let nivel = nivel_de(world, eu);
     let texto = match sub {
-        "" => {
-            let usando = (0..4).map(|t| format!("{}: {}", TIPOS[t].1, zonas::enfeite(&uso[t]).map_or("nenhum", |e| e.nome))).collect::<Vec<_>>().join("\n");
-            return mostrar(q, "Efeitos visuais", format!("{usando}\n\nVocê tem {} de {}.", meus.len(), ENFEITES.len()), &[("Rastros", "efeitos/rastro"), ("Auras", "efeitos/aura"), ("Asas", "efeitos/asas"), ("Especiais: raios, moléculas...", "efeitos/especial"), (if discreto { "Voltar a ver os meus" } else { "Não ver os meus" }, "efeitos/esconder"), ("Tirar tudo", "efeitos/tirar"), ("Roleta da Sorte", "roleta")].map(|(a, b)| (a.into(), b.into())));
+        "provar" => {
+            let e = zonas::enfeite(palavra(args, 2)?).ok_or("Esse enfeite não existe.")?;
+            tranca(&PROVAS).insert(eu.into(), (e, tique_agora() + 300));
+            Ok(format!("Experimentando {} por 15 segundos. {}", e.nome, ["Ande para ver o rastro.", "", "Aperte F5 para se ver de fora.", "Aperte F5 para se ver de fora.", "Bata, atire uma flecha ou quebre um bloco."][e.tipo]))
         }
         "tirar" => mudar(world, |d| {
             let c = d.conta(eu);
@@ -229,7 +227,7 @@ fn efeitos(world: World<'_>, q: &Quem<'_>, sub: &str, args: &[&str]) -> Res {
         "esconder" => mudar(world, |d| {
             let c = d.conta(eu);
             c.discreto = !c.discreto;
-            Ok(if c.discreto { "Só os outros veem os seus efeitos agora." } else { "Você voltou a ver os seus efeitos." }.to_string())
+            Ok(if c.discreto { "Só os outros veem o seu rastro e a sua aura agora." } else { "Você voltou a ver o seu rastro e a sua aura." }.to_string())
         }),
         "usar" | "comprar" => {
             let e = zonas::enfeite(palavra(args, 2)?).ok_or("Esse enfeite não existe.")?;
@@ -259,18 +257,40 @@ fn efeitos(world: World<'_>, q: &Quem<'_>, sub: &str, args: &[&str]) -> Res {
 static PASSOS: Mutex<BTreeMap<Id, [f64; 3]>> = Mutex::new(BTreeMap::new());
 impl Conta {
     fn vaga(&mut self, tipo: usize) -> &mut String {
-        if tipo < 3 { &mut self.uso[tipo] } else { &mut self.especial }
+        match tipo { 0..3 => &mut self.uso[tipo], 3 => &mut self.especial, _ => &mut self.acao }
     }
 }
 fn vestir(world: World<'_>, id: &str) {
-    let uso = ver(world, |d| d.contas.get(id).map(|c| ([&c.uso[0], &c.uso[1], &c.uso[2], &c.especial].map(|u| zonas::enfeite(u)), c.discreto))).ok().flatten().unwrap_or_default();
+    let uso = ver(world, |d| d.contas.get(id).map(|c| ([&c.uso[0], &c.uso[1], &c.uso[2], &c.especial, &c.acao].map(|u| zonas::enfeite(u)), c.discreto))).ok().flatten().unwrap_or_default();
+    let mut uso: Roupa = uso;
+    if let Some((e, _)) = tranca(&PROVAS).get(id) {
+        uso.0[e.tipo] = Some(e);
+        uso.1 = false;
+    }
     let mut v = tranca(&VESTIDOS);
     if uso.0.iter().any(Option::is_some) { v.insert(id.into(), uso); } else { v.remove(id); }
 }
 fn enfeitar(api: &Api, world: World<'_>, e: Entity<'_>, id: &str, (uso, discreto): Roupa, tick: u64) {
     let Some(v) = e.view() else { return };
     let p = v.position;
-    let andando = tick % 3 == 0 && tranca(&PASSOS).insert(id.into(), p).is_some_and(|a| (0.05..8.0).contains(&(p[0] - a[0]).hypot(p[2] - a[2])));
+    let antes = if tick % 3 == 0 { tranca(&PASSOS).insert(id.into(), p) } else { None };
+    let passo = antes.map_or(0.0, |a| (p[0] - a[0]).hypot(p[2] - a[2]));
+    let andando = (0.05..8.0).contains(&passo);
+    if let Some(a) = uso[4] {
+        if let (Some(de), true) = (antes, passo > 12.0) {
+            for q in [de, p] {
+                api.efeitos.particles(world, a.particula, [q[0], q[1] + 1.0, q[2]], [0.5; 3], 0.05, 25);
+            }
+        }
+        // ponytail: procura flechas em volta a cada dois tiques; um aviso de disparo sairia mais barato com muita gente.
+        if tick % 2 == 0 {
+            for n in api.entities.entities_in(world, p.map(|k| k - 40.0), p.map(|k| k + 40.0), -1) {
+                api.entities.with_entity(world, n, |f| if f.type_id().ends_with("arrow") && f.projectile_owner() == Some(e.id()) && let Some(f) = f.view() && f.motion.iter().map(|k| k * k).sum::<f64>() > 0.01 {
+                    api.efeitos.particles(world, a.particula, f.position, [0.05; 3], 0.0, 2);
+                });
+            }
+        }
+    }
     // Quem escondeu os próprios efeitos: manda um a um, só para os outros por perto.
     let publico: Vec<Option<i32>> = if discreto {
         api.entities.players(world).into_iter().filter(|n| api.entities.with_entity(world, *n, |o| api.mobs.uuid(o).map(hex).is_some_and(|o| o != id) && o.view().is_some_and(|o| (0..3).all(|k| (o.position[k] - p[k]).abs() < 40.0))) == Some(true)).map(Some).collect()
@@ -285,33 +305,82 @@ fn enfeitar(api: &Api, world: World<'_>, e: Entity<'_>, id: &str, (uso, discreto
     if let (Some(r), true) = (uso[0], andando) {
         solta(r.particula, [p[0], p[1] + 0.15, p[2]], [0.12, 0.05, 0.12], 0.01, 2, ParticleOption::None);
     }
-    #[allow(clippy::cast_precision_loss)]
-    let fase = tick as f64;
-    if let (Some(a), 0) = (uso[1], tick % 4) {
-        for k in 0..3 {
-            let t = fase * 0.12 + f64::from(k) * std::f64::consts::TAU / 3.0;
-            solta(a.particula, [p[0] + t.cos() * 0.9, p[1] + 0.3 + (fase * 0.05 + f64::from(k)).sin().abs() * 1.4, p[2] + t.sin() * 0.9], [0.0; 3], 0.0, 1, ParticleOption::None);
+    for q in uso[1].into_iter().flat_map(|a| movimentos::pontos(a.chave, tick, v.body_yaw).into_iter().map(move |q| (a.particula, q))) {
+        // Com contagem zero o jogo lê o espalhamento como direção.
+        let (n, forca) = if q.1.corre == [0.0; 3] { (1, 0.0) } else { (0, 1.0) };
+        solta(q.0, [p[0] + q.1.onde[0], p[1] + 1.0 + q.1.onde[1], p[2] + q.1.onde[2]], q.1.corre, forca, n, ParticleOption::None);
+    }
+}
+
+/// A partícula de ação de quem fez, se tiver uma.
+fn acao(api: &Api, autor: Entity<'_>) -> Option<&'static str> {
+    tranca(&VESTIDOS).get(&hex(api.mobs.uuid(autor)?)).and_then(|u| u.0[4]).map(|a| a.particula)
+}
+pub(super) fn acertou(world: World<'_>, vitima: Entity<'_>, _: &str, _: f32, dano: f32, _: f32) {
+    let (Some(api), Some(v), true) = (API.get(), vitima.view(), dano > 0.0) else { return };
+    let Some((autor, _)) = moddedmc_api::mob_ai::require().ok().and_then(|a| a.damage_source()) else { return };
+    if let Some(qual) = api.entities.with_entity(world, autor, |a| acao(api, a)).flatten() {
+        api.efeitos.particles(world, qual, [v.position[0], v.position[1] + 1.0, v.position[2]], [0.3; 3], 0.08, 12);
+    }
+}
+pub(super) fn quebrou(q: moddedmc_api::block_output::PlayerBreak<'_>) -> moddedmc_api::block_output::BreakDecision {
+    if let (Some(api), true) = (API.get(), q.allowed) && let Some(qual) = acao(api, q.player) {
+        api.efeitos.particles(q.world, qual, [q.position.x, q.position.y, q.position.z].map(|k| f64::from(k) + 0.5), [0.35; 3], 0.05, 10);
+    }
+    moddedmc_api::block_output::BreakDecision::Pass
+}
+pub(super) fn derrubou(m: &living_death::Death<'_>) {
+    let (Some(api), Some(autor), Some(v)) = (API.get(), m.causing, m.victim.view()) else { return };
+    if let Some(qual) = acao(api, autor) {
+        for q in movimentos::fogos(40, 0.22) {
+            api.efeitos.particles(m.world, qual, [v.position[0], v.position[1] + 1.4, v.position[2]], q.corre, 1.0, 0);
         }
     }
-    if let (Some(a), 0, None) = (uso[2], tick % 4, e.vehicle()) {
-        let (s, c) = f64::from(v.body_yaw).to_radians().sin_cos();
-        let bate = 0.75 + 0.25 * (fase * 0.12).sin();
-        for lado in [-1.0, 1.0] {
-            for pena in 0..4 {
-                for k in 1..=5 - pena / 2 {
-                    let (l, q) = (f64::from(k) * 0.26, f64::from(pena));
-                    let (fora, alto) = ((0.12 + l * (1.0 - q * 0.16)) * bate, 1.35 + l * (0.55 - q * 0.38));
-                    let atras = 0.32 + l * 0.18;
-                    let ponto = [p[0] + c * fora * lado + s * atras, p[1] + alto, p[2] + s * fora * lado - c * atras];
-                    solta("minecraft:dust", ponto, [0.0; 3], 0.0, 1, ParticleOption::Dust { rgb: a.cores[usize::from(k < 3)], scale: 0.9 });
-                }
-            }
+}
+
+/// Modelos 3D presos em cada pessoa. Vão montados nela: assim o jogo os move junto com o corpo, sem atraso.
+struct Vestido { chaves: [&'static str; 2], pecas: Vec<(i32, &'static formas::Parte)>, desde: u64 }
+static MODELOS: Mutex<BTreeMap<Id, Vestido>> = Mutex::new(BTreeMap::new());
+
+fn modelar(api: &Api, world: World<'_>, n: i32, e: Entity<'_>, id: &str, uso: &Roupa, tick: u64) {
+    let (Some(x), Some(v)) = (EXTRA.get(), e.view()) else { return };
+    // Montado num dragão as asas atravessariam a sela.
+    let chaves = [uso.0[2].filter(|_| e.vehicle().is_none()), uso.0[3]].map(|u| u.map_or("", |u| u.chave));
+    let mut todos = tranca(&MODELOS);
+    if todos.get(id).is_some_and(|m| m.chaves != chaves) {
+        guardar(api, world, todos.remove(id));
+    }
+    if chaves == ["", ""] {
+        return guardar(api, world, todos.remove(id));
+    }
+    let vista = |p: &formas::Parte, position| ItemDisplay { position, rotation: p.rotacao(tick, v.body_yaw), scale: p.escala, context: 0, interpolation: 0 };
+    // Sempre o lugar de agora: é por ele que o servidor decide quem está perto para ver.
+    let onde = [v.position[0], v.position[1] + 1.8, v.position[2]];
+    let m = todos.entry(id.into()).or_insert_with(|| {
+        let pecas = chaves.iter().flat_map(|c| formas::partes(c)).filter_map(|p| {
+            let nbt = fastnbt::to_bytes(&HashMap::from([("id", Value::String("minecraft:paper".into())), ("count", Value::Int(1)), ("components", Value::Compound(HashMap::from([("minecraft:item_model".to_string(), Value::String(format!("eldravar:fx/{}", p.modelo)))])))])).ok()?;
+            // O assento fica 1,8 acima dos pés; a altura de cada peça desconta isso. O brilho é o máximo, para acender à noite.
+            let t = moddedmc_api::abi::BlockDisplay { position: onde, translation: [0.0, p.altura - 1.8, 0.0], rotation: p.rotacao(tick, v.body_yaw), scale: [p.escala; 3], transform_interpolation: 0, position_interpolation: 0, brightness: 15 << 4 | 15 << 20 };
+            Some((x.modelos.spawn(world, &nbt, &t, 0)?, p))
+        }).collect();
+        Vestido { chaves, pecas, desde: tick }
+    });
+    let idade = tick.saturating_sub(m.desde);
+    // Dois tiques depois de nascer já dá para montar. De tempos em tempos confere: viagem e morte derrubam o que vai montado.
+    let firme = idade < 2 || idade % 20 != 2 || m.pecas.iter().all(|(d, _)| api.entities.with_entity(world, *d, |d| d.vehicle() == Some(n) || d.start_riding(n, true)) == Some(true));
+    if !firme || m.pecas.is_empty() {
+        return guardar(api, world, todos.remove(id));
+    }
+    for (d, p) in &m.pecas {
+        let passo = if p.asa == 0.0 { 4 } else { 2 };
+        if tick % passo == 0 {
+            x.giros.update(world, *d, &vista(p, onde), i32::try_from(passo).unwrap_or(2));
         }
     }
-    if let (Some(a), 0) = (uso[3], tick % formas::PASSO) {
-        for (q, rgb, scale) in formas::desenhar(a.chave, tick) {
-            solta("minecraft:dust", [p[0] + q[0], p[1] + q[1], p[2] + q[2]], [0.0; 3], 0.0, 1, ParticleOption::Dust { rgb, scale });
-        }
+}
+fn guardar(api: &Api, world: World<'_>, m: Option<Vestido>) {
+    for (d, _) in m.into_iter().flat_map(|m| m.pecas) {
+        api.apoios.remove(world, d);
     }
 }
 
@@ -725,7 +794,7 @@ fn jogo(world: World<'_>, q: &Quem<'_>, pos: [f64; 3], sub: &str) -> Res {
         }
         _ => {
             let corpo = format!("Chão que Some: o piso cai debaixo dos pés; o último de pé vence.{}\n\nCaça às Luzes: acerte as lâmpadas em 30 segundos.{}\n\nCorrida da Torre: pule até o topo.{}", placar(world, "chao", false)?, placar(world, "luzes", false)?, placar(world, "torre", true)?);
-            mostrar(q, "Jogos do lobby", corpo, &[("Ir ao lobby", "lobby"), ("Entrar no Chão que Some", "jogo/chao"), ("Roleta da Sorte", "roleta"), ("Sair da fila", "jogo/sair")].map(|(a, b)| (a.into(), b.into())))
+            mostrar(q, "Jogos do lobby", corpo, &[("Ir ao lobby", "lobby"), ("Voltar ao mundo aberto", "mundo"), ("Entrar no Chão que Some", "jogo/chao"), ("Roleta da Sorte", "roleta"), ("Sair da fila", "jogo/sair")].map(|(a, b)| (a.into(), b.into())))
         }
     }
 }
@@ -922,13 +991,13 @@ fn paginas() -> Vec<String> {
         }
     }
     linhas.dedup_by(|b, a| if a.1 == b.1 { b.1.clear(); a.0 += "\n"; let t = std::mem::take(&mut b.0); a.0 += &t; true } else { false });
-    let mut v = vec!["§4§lGuia do Operador§r\n\nTodos os comandos de Eldravar.\n\nPrimeiro os que só operadores usam, depois os de todos.\n\nO que está entre < > é um nome; o resto se escreve igual.".to_string()];
+    let mut v = vec!["§4Guia do Operador§0\n\nTodos os comandos de Eldravar.\n\nPrimeiro os que só operadores usam, depois os de todos.\n\nO que está entre < > é um nome; o resto se escreve igual.".to_string()];
     let mut pagina = String::new();
     // Uma página mostra 14 linhas de uns 19 caracteres.
     let altura = |t: &str| t.lines().map(|l| l.chars().count().div_ceil(19).max(1)).sum::<usize>();
     for (c, d) in OUTROS.iter().map(|(c, d)| ((*c).to_string(), (*d).to_string())).chain(linhas) {
         for parte in c.split('\n').collect::<Vec<_>>().chunks(8) {
-            let bloco = format!("§1{}§r\n{d}\n", parte.join("\n"));
+            let bloco = format!("§1{}§0\n{d}\n", parte.join("\n"));
             if altura(&pagina) + altura(&bloco) > 14 && !pagina.is_empty() {
                 v.push(std::mem::take(&mut pagina));
             }
@@ -938,12 +1007,20 @@ fn paginas() -> Vec<String> {
     v.push(pagina);
     v
 }
+/// Cada trecho leva a sua cor e nenhuma sombra. Com "§r" o jogo esquecia o estilo do livro e desenhava a letra clara e borrada.
+fn pagina_pronta(p: &str) -> Value {
+    let trechos = p.split('§').filter(|t| !t.is_empty()).map(|t| {
+        let cor = match t.as_bytes()[0] { b'1' => "dark_blue", b'4' => "dark_red", _ => "black" };
+        Value::Compound(HashMap::from([("text".to_string(), Value::String(t[1..].into())), ("color".to_string(), Value::String(cor.into())), ("shadow_color".to_string(), Value::Int(0))]))
+    });
+    Value::Compound(HashMap::from([("text".to_string(), Value::String(String::new())), ("extra".to_string(), Value::List(trechos.collect()))]))
+}
 pub(super) fn guia(world: World<'_>, q: &Quem<'_>) -> Res {
     if q.player.permission_level().is_none_or(|n| n < 2) {
         return Err("Só operadores podem usar isto.".into());
     }
-    let cru = |t: String| Value::Compound(HashMap::from([("raw".to_string(), Value::String(t))]));
-    let conteudo = HashMap::from([("title".to_string(), cru("Guia do Operador".into())), ("author".to_string(), Value::String("Eldravar".into())), ("pages".to_string(), Value::List(paginas().into_iter().map(cru).collect()))]);
+    let cru = |t: Value| Value::Compound(HashMap::from([("raw".to_string(), t)]));
+    let conteudo = HashMap::from([("title".to_string(), cru(Value::String("Guia do Operador".into()))), ("author".to_string(), Value::String("Eldravar".into())), ("pages".to_string(), Value::List(paginas().iter().map(|p| cru(pagina_pronta(p))).collect()))]);
     let livro = HashMap::from([("id", Value::String("minecraft:written_book".into())), ("count", Value::Int(1)), ("components", Value::Compound(HashMap::from([("minecraft:written_book_content".to_string(), Value::Compound(conteudo))])))]);
     mudar_dando(world, q.corpo, &fastnbt::to_bytes(&livro).map_err(|e| e.to_string())?, |d| { d.conta(&q.id).guia = true; Ok("Aqui está o Guia do Operador.".into()) })
 }
@@ -955,7 +1032,7 @@ pub(super) fn tique(world: World<'_>, tick: u64) {
         return;
     }
     let mut gente: [Vec<(Id, [f64; 3])>; 7] = Default::default();
-    let (mut tempos, mut livros) = (Vec::new(), Vec::new());
+    let (mut tempos, mut livros, mut presentes) = (Vec::new(), Vec::new(), BTreeSet::new());
     for n in api.entities.players(world) {
         api.entities.with_entity(world, n, |e| {
             let (Some(id), Some(v)) = (api.mobs.uuid(e).map(hex), e.view()) else { return };
@@ -966,10 +1043,20 @@ pub(super) fn tique(world: World<'_>, tick: u64) {
                     livros.push(n);
                 }
             }
+            let acabou = tranca(&PROVAS).get(&id).filter(|p| p.1 <= tick).map(|p| p.0);
+            if let Some(a) = acabou {
+                tranca(&PROVAS).remove(&id);
+                vestir(world, &id);
+                if let Some(p) = e.as_player() {
+                    p.send_message(&format!("O teste de {} acabou. Para comprar, use /efeitos.", a.nome));
+                }
+            }
             let uso = tranca(&VESTIDOS).get(&id).copied();
             if let Some(uso) = uso {
                 enfeitar(api, world, e, &id, uso, tick);
             }
+            modelar(api, world, n, e, &id, &uso.unwrap_or_default(), tick);
+            presentes.insert(id.clone());
             let Some(zona) = zonas::em(v.position) else { return };
             // A ilha mais funda acaba 54 blocos abaixo do chão. Caiu da borda: volta para a chegada em vez de despencar no mundo.
             if v.position[1] < f64::from(CHAO - 58) && e.vehicle().is_none() {
@@ -985,6 +1072,14 @@ pub(super) fn tique(world: World<'_>, tick: u64) {
             gente[zona].push((id, v.position));
         });
     }
+    // Saiu do servidor ou foi para outra dimensão: os modelos não ficam para trás.
+    tranca(&MODELOS).retain(|id, m| {
+        let fica = presentes.contains(id);
+        if !fica {
+            m.pecas.drain(..).for_each(|(d, _)| api.apoios.remove(world, d));
+        }
+        fica
+    });
     for n in livros {
         api.entities.with_entity(world, n, |e| if let (Some(player), Some(uuid)) = (e.as_player(), api.mobs.uuid(e)) {
             match guia(world, &Quem { player, corpo: e, uuid, id: hex(uuid) }) { Ok(t) | Err(t) => player.send_message(&t) }

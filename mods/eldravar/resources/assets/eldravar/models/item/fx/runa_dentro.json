@@ -1,0 +1,1 @@
+{"texture_size":[16,16],"textures":{"particle":"eldravar:item/fx/runa_dentro","0":"eldravar:item/fx/runa_dentro"},"elements":[{"from":[-15,8,-15],"to":[31,8,31],"faces":{"up":{"uv":[0,0,16,16],"texture":"#0"},"down":{"uv":[0,0,16,16],"texture":"#0"}},"shade":false}]}

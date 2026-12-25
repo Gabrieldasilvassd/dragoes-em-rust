@@ -1,213 +1,82 @@
-//! Efeitos especiais: a forma que cada um desenha em volta do corpo. Só conta aqui: entra o tempo, saem os pontos de pó colorido.
-use std::f64::consts::{PI, TAU};
+//! Asas e efeitos especiais: que modelos 3D cada um usa e como eles giram. O desenho vem de arte/efeitos.py.
+use std::f64::consts::{FRAC_PI_3, TAU};
 
-/// Lugar a partir dos pés, cor e tamanho do grão. O grão grande dura mais na tela.
-pub type Grao = ([f64; 3], [u8; 3], f32);
-/// De quantos em quantos tiques cada forma é redesenhada.
-pub const PASSO: u64 = 2;
+pub struct Parte {
+    /// Nome em assets/eldravar/items/fx.
+    pub modelo: &'static str,
+    /// Altura do centro, a partir dos pés.
+    pub altura: f32,
+    pub escala: f32,
+    /// Radianos por tique em volta do próprio eixo.
+    giro: f64,
+    /// Para onde o eixo cai e quanto.
+    lado: f64,
+    tombo: f64,
+    /// -1 ou 1 nas asas, que seguem o corpo e batem.
+    pub asa: f64,
+}
+const fn g(modelo: &'static str, altura: f32, escala: f32, giro: f64) -> Parte {
+    Parte { modelo, altura, escala, giro, lado: 0.0, tombo: 0.0, asa: 0.0 }
+}
+const fn t(modelo: &'static str, altura: f32, escala: f32, giro: f64, lado: f64, tombo: f64) -> Parte {
+    Parte { modelo, altura, escala, giro, lado, tombo, asa: 0.0 }
+}
+const fn asas(e: &'static str, d: &'static str) -> [Parte; 2] {
+    [Parte { modelo: e, altura: 1.4, escala: 1.5, giro: 0.0, lado: 0.0, tombo: 0.0, asa: -1.0 }, Parte { modelo: d, altura: 1.4, escala: 1.5, giro: 0.0, lado: 0.0, tombo: 0.0, asa: 1.0 }]
+}
+pub static FORMAS: [(&str, &[Parte]); 24] = [
+    ("asas_dragao", &asas("asas_dragao_e", "asas_dragao_d")),
+    ("asas_fogo", &asas("asas_fogo_e", "asas_fogo_d")),
+    ("asas_raio", &asas("asas_raio_e", "asas_raio_d")),
+    ("asas_gelo", &asas("asas_gelo_e", "asas_gelo_d")),
+    ("asas_anjo", &asas("asas_anjo_e", "asas_anjo_d")),
+    ("asas_reais", &asas("asas_reais_e", "asas_reais_d")),
+    ("halo", &[t("halo", 2.25, 0.62, 0.03, 0.4, 0.14)]),
+    ("pulso", &[g("pulso", 0.06, 1.15, 0.01)]),
+    ("dna", &[g("dna", 0.95, 1.15, 0.05)]),
+    ("arcoiris", &[g("arcoiris", 0.95, 1.1, 0.06)]),
+    ("molecula", &[t("orbita_azul", 1.0, 0.95, 0.17, 0.0, FRAC_PI_3), t("orbita_rosa", 1.0, 0.95, 0.14, 2.0 * FRAC_PI_3, FRAC_PI_3), t("orbita_verde", 1.0, 0.95, 0.2, 4.0 * FRAC_PI_3, FRAC_PI_3)]),
+    ("nuvem", &[g("nuvem", 2.75, 0.95, 0.0)]),
+    ("raios", &[g("raios", 0.85, 1.1, 0.02)]),
+    ("runa", &[g("runa_fora", 0.05, 1.2, 0.015), g("runa_dentro", 0.09, 1.2, -0.025)]),
+    ("planetas", &[t("planeta_marte", 1.15, 0.8, 0.11, 0.5, 0.25), t("planeta_terra", 0.95, 1.05, 0.075, 2.4, 0.2), t("planeta_saturno", 0.8, 1.3, 0.05, 4.2, 0.16)]),
+    ("escudo", &[g("escudo", 0.95, 0.95, 0.03)]),
+    ("vortice", &[g("vortice_a", 0.8, 0.95, 0.16), g("vortice_b", 0.8, 0.95, 0.11)]),
+    ("aura_fogo", &[g("aura_fora", 0.06, 1.2, 0.05), g("aura_dentro", 0.06, 1.2, -0.07), t("aura_alto", 1.6, 0.95, 0.09, 0.0, 0.1)]),
+    ("furia", &[g("furia", 0.85, 1.1, -0.02)]),
+    ("correntes", &[t("corrente", 1.0, 0.85, 0.025, 0.7, 0.42), t("corrente", 1.0, 0.85, -0.025, 0.7 + TAU / 2.0, 0.42)]),
+    ("serpente", &[g("serpente", 0.95, 1.15, 0.055)]),
+    ("coroa", &[g("coroa", 2.12, 0.62, 0.025)]),
+    ("galaxia", &[g("galaxia", 0.08, 1.3, -0.02)]),
+    ("cubo", &[t("cubo_verde", 1.0, 1.25, 0.03, 0.3, 0.62), t("cubo_rosa", 1.0, 0.95, -0.045, 2.1, 0.62)]),
+];
+pub fn partes(chave: &str) -> &'static [Parte] {
+    FORMAS.iter().find(|f| f.0 == chave).map_or(&[], |f| f.1)
+}
 
-/// Número de 0 a 1 que só depende da semente: o raio muda de lugar, mas o teste vê sempre o mesmo.
-fn acaso(n: u64) -> f64 {
-    let mut x = n.wrapping_add(0x9E37_79B9_7F4A_7C15);
-    x = (x ^ (x >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-    x = (x ^ (x >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-    #[allow(clippy::cast_precision_loss)]
-    { ((x ^ (x >> 31)) >> 11) as f64 / (1_u64 << 53) as f64 }
+type Q = [f64; 4];
+fn vezes(a: Q, b: Q) -> Q {
+    [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]]
 }
-fn arco_iris(f: f64) -> [u8; 3] {
-    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-    [0.0, 1.0, 2.0].map(|k| (((f + k / 3.0) * TAU).sin() * 0.5 + 0.5).mul_add(215.0, 40.0) as u8)
+fn em_pe(a: f64) -> Q {
+    [0.0, (a / 2.0).sin(), 0.0, (a / 2.0).cos()]
 }
-fn linha(v: &mut Vec<Grao>, a: [f64; 3], b: [f64; 3], n: u32, cor: [u8; 3], g: f32) {
-    for i in 0..n {
-        let f = f64::from(i) / f64::from(n);
-        v.push(([0, 1, 2].map(|k| a[k] + (b[k] - a[k]) * f), cor, g));
-    }
-}
-/// Raio quebrado de um ponto ao outro.
-fn raio(v: &mut Vec<Grao>, a: [f64; 3], b: [f64; 3], semente: u64, cores: [[u8; 3]; 2]) {
-    let mut antes = a;
-    for i in 1..=5_u64 {
+impl Parte {
+    /// Giro neste tique, como quatérnio XYZW. `corpo` é a direção do corpo em graus, usada só pelas asas.
+    pub fn rotacao(&self, tique: u64, corpo: f32) -> [f32; 4] {
         #[allow(clippy::cast_precision_loss)]
-        let f = i as f64 / 5.0;
-        let torto = if i == 5 { 0.0 } else { 0.34 };
-        let p = [0, 1, 2].map(|k| a[k] + (b[k] - a[k]) * f + (acaso(semente * 31 + i * 7 + k as u64) - 0.5) * torto);
-        linha(v, antes, p, 4, cores[usize::from(i % 2 == 0)], 0.45);
-        antes = p;
+        let q = tique as f64;
+        let r = if self.asa == 0.0 {
+            let tomba = [0.0, 0.0, (self.tombo / 2.0).sin(), (self.tombo / 2.0).cos()];
+            // O eixo tombado também passeia devagar, para o desenho não ficar parado no mesmo lugar.
+            let lado = self.lado + if self.tombo > 0.0 { q * 0.008 } else { 0.0 };
+            vezes(vezes(em_pe(lado % TAU), tomba), em_pe(q * self.giro % TAU))
+        } else {
+            em_pe(-f64::from(corpo).to_radians() + self.asa * (0.42 + 0.3 * (q * 0.13).sin()))
+        };
+        #[allow(clippy::cast_possible_truncation)]
+        r.map(|v| v as f32)
     }
-}
-fn roda(raio: f64, a: f64, y: f64) -> [f64; 3] {
-    [a.cos() * raio, y, a.sin() * raio]
-}
-
-pub fn desenhar(chave: &str, tique: u64) -> Vec<Grao> {
-    #[allow(clippy::cast_precision_loss)]
-    let t = tique as f64;
-    let vez = tique / PASSO;
-    let mut v: Vec<Grao> = Vec::new();
-    match chave {
-        "molecula" => {
-            // Três órbitas inclinadas; em cada uma corre um elétron com rastro.
-            for (k, cor) in [[80, 220, 255], [255, 90, 200], [150, 255, 90]].into_iter().enumerate() {
-                let giro = k as f64 * PI / 3.0 + t * 0.01;
-                let orbita = |a: f64| {
-                    let (x, y) = (a.cos() * 1.25, a.sin() * 1.05);
-                    [x * giro.cos(), 1.0 + y, x * giro.sin()]
-                };
-                let e = t * 0.16 + k as f64 * 2.1;
-                v.push((orbita(e), [255, 255, 255], 1.3));
-                v.extend((1..5).map(|i| (orbita(e - f64::from(i) * 0.09), cor, 0.9)));
-                v.extend((0..5).map(|i| (orbita((f64::from(i) + (vez % 6) as f64 / 6.0) * TAU / 5.0), cor, 0.35)));
-            }
-        }
-        "raios" | "furia" => {
-            let cores = if chave == "raios" { [[120, 190, 255], [240, 250, 255]] } else { [[220, 20, 30], [255, 150, 120]] };
-            // Cada raio fica quatro desenhos no mesmo lugar e some: dá o pisca-pisca.
-            for k in 0..3_u64 {
-                let s = (vez + k * 2) / 4 * 3 + k;
-                if (vez + k * 2) % 4 < 2 {
-                    let (a, b) = (acaso(s) * TAU, acaso(s + 99) * 1.6 + 0.7);
-                    raio(&mut v, roda(0.75, a, 0.1 + acaso(s + 5) * 0.8), roda(0.95, a + b, 1.1 + acaso(s + 9) * 1.1), s, cores);
-                }
-            }
-            v.extend((0..4).map(|i| (roda(0.8, acaso(vez * 4 + i) * TAU, acaso(vez * 9 + i) * 2.0), cores[1], 0.4)));
-        }
-        "dna" => {
-            for i in 0..12 {
-                let y = f64::from(i) * 0.19;
-                let a = y * 2.6 + t * 0.07;
-                let (p, q) = (roda(0.85, a, y), roda(0.85, a + PI, y));
-                v.push((p, [70, 160, 255], 0.75));
-                v.push((q, [255, 80, 130], 0.75));
-                // Um degrau por vez, para não encher a tela.
-                if (vez + i as u64) % 6 == 0 { linha(&mut v, p, q, 7, [230, 230, 240], 0.35); }
-            }
-        }
-        "halo" => {
-            let y = 2.28 + (t * 0.06).sin() * 0.05;
-            v.extend((0..16).map(|i| (roda(0.42, f64::from(i) * TAU / 16.0 + t * 0.03, y), [255, 226, 110], 0.6)));
-            v.push((roda(0.42, t * 0.2, y), [255, 255, 240], 1.0));
-        }
-        "planetas" => {
-            for (k, (cor, g)) in [([255, 170, 60], 1.3_f32), ([90, 150, 255], 1.6), ([220, 80, 60], 1.1), ([210, 190, 140], 1.9)].into_iter().enumerate() {
-                let n = k as f64;
-                let (r, a) = (0.8 + n * 0.27, t * (0.05 - n * 0.009) + n * 1.9);
-                let y = 1.05 + (a + n).sin() * 0.22;
-                v.push((roda(r, a, y), cor, g));
-                v.push((roda(r, a - 0.12, 1.05 + (a - 0.12 + n).sin() * 0.22), cor, 0.4));
-                if k == 3 { let c = roda(r, a, y); v.extend((0..6).map(|i| { let q = roda(0.26, f64::from(i) * TAU / 6.0 + t * 0.1, 0.0); ([c[0] + q[0], c[1] + q[0] * 0.4, c[2] + q[2]], [235, 220, 180], 0.35) })); }
-            }
-        }
-        "vortice" => {
-            for i in 0..18 {
-                let f = f64::from(i) / 18.0;
-                for lado in [0.0, PI] {
-                    v.push((roda(0.35 + f * 0.95, f * 7.0 - t * 0.22 + lado, f * 2.1), if lado > 0.0 { [150, 50, 230] } else { [60, 20, 120] }, 0.7));
-                }
-            }
-        }
-        "nuvem" => {
-            v.extend((0..9_u64).map(|i| { let a = acaso(i + vez * 9) * TAU; let r = acaso(i + 50 + vez * 9).sqrt() * 0.62; (roda(r, a, 2.75 + acaso(i + vez * 3) * 0.22), [[92, 98, 112], [140, 146, 160]][(i % 2) as usize], 1.7) }));
-            // Gotas caindo: cada uma tem a sua fase.
-            v.extend((0..8_u64).map(|i| { let q = roda(0.2 + acaso(i) * 0.42, acaso(i + 20) * TAU, 0.0); ([q[0], 2.6 - (t * 0.16 + acaso(i + 70) * 2.6) % 2.6, q[2]], [80, 140, 255], 0.4) }));
-            if vez % 24 < 2 { raio(&mut v, [0.1, 2.7, 0.35], roda(0.9, acaso(vez / 24) * TAU, 0.1), vez / 24, [[255, 240, 120], [255, 255, 235]]); }
-        }
-        "runa" => {
-            let g = t * 0.005;
-            let y = 0.08;
-            let p = |i: u32, r: f64, s: f64| roda(r, f64::from(i) * PI / 3.0 + s, y);
-            // Metade do desenho por vez: o pó dura o bastante para parecer inteiro.
-            if vez % 2 == 0 {
-                v.extend((0..30).map(|i| (roda(1.35, f64::from(i) * TAU / 30.0 - g, y), [170, 90, 255], 0.55)));
-            } else {
-                for i in 0..6 { linha(&mut v, p(i, 1.3, g), p(i + 2, 1.3, g), 7, [120, 220, 255], 0.5); }
-            }
-            v.push((roda(1.35, t * 0.15, y + 0.1 + (t * 0.1).sin().abs() * 0.5), [255, 255, 255], 0.8));
-        }
-        "escudo" => {
-            // Esfera de pontos espalhados por igual, girando.
-            for i in 0..26 {
-                let f = (f64::from(i) + 0.5) / 26.0;
-                let (h, a) = (1.0 - 2.0 * f, f64::from(i) * 2.399_963 + t * 0.015);
-                let r = (1.0 - h * h).sqrt() * 1.3;
-                v.push((roda(r, a, 1.15 + h * 1.15), if (i as u64 + vez) % 9 == 0 { [235, 255, 255] } else { [40, 190, 220] }, 0.6));
-            }
-        }
-        "coroa" => {
-            for i in 0..18 {
-                let a = f64::from(i) * TAU / 18.0 + t * 0.025;
-                v.push((roda(0.4, a, 2.12), [255, 190, 40], 0.55));
-                if i % 3 == 0 {
-                    let alto = 0.2 + (t * 0.3 + f64::from(i)).sin().abs() * 0.16;
-                    linha(&mut v, roda(0.4, a, 2.16), roda(0.44, a, 2.16 + alto), 3, [255, 110, 20], 0.5);
-                    v.push((roda(0.44, a, 2.18 + alto), [255, 240, 150], 0.45));
-                }
-            }
-        }
-        "serpente" => {
-            // Dragão-serpente que sobe em espiral; a cabeça é maior e tem olhos e chifres.
-            let corpo = |s: f64| roda(0.95 + (s * 0.5).sin() * 0.1, s, 1.1 + (s * 0.45).sin() * 0.8);
-            let c = t * 0.07;
-            for i in 0..22 {
-                let f = f64::from(i);
-                #[allow(clippy::cast_possible_truncation)]
-                v.push((corpo(c - f * 0.3), if i % 4 == 0 { [170, 255, 120] } else { [30, 150, 70] }, (1.25 - f * 0.04) as f32));
-            }
-            let h = corpo(c + 0.08);
-            for l in [-0.1, 0.1] {
-                let f = 1.0 + l;
-                v.push(([h[0] * f, h[1] + 0.07, h[2] * f], [255, 210, 40], 0.4));
-                v.push(([h[0] * f, h[1] + 0.24, h[2] * f], [240, 235, 210], 0.4));
-            }
-        }
-        "galaxia" => {
-            for i in 0..24 {
-                let f = f64::from(i % 12) / 12.0;
-                let a = f * 3.4 - t * 0.05 + f64::from(i / 12) * PI;
-                v.push((roda(0.3 + f * 1.3, a, 0.12 + (t * 0.05 + f * 5.0).sin() * 0.05), if f < 0.35 { [255, 235, 190] } else if i % 2 == 0 { [120, 110, 255] } else { [240, 110, 220] }, 0.8));
-            }
-            v.extend((0..3).map(|i| (roda(acaso(vez * 3 + i) * 1.6, acaso(vez * 5 + i) * TAU, 0.2 + acaso(vez + i) * 0.5), [255, 255, 255], 0.35)));
-        }
-        "cubo" => {
-            // Cubo de luz com outro dentro, girando ao contrário. As arestas se revezam.
-            for (lado, giro, cor, resto) in [(1.05, t * 0.009, [70, 255, 200], 0), (0.6, -t * 0.012, [255, 90, 220], 1)] {
-                let canto = |i: u32| {
-                    let sinal = |b: u32| if i >> b & 1 == 1 { 1.0 } else { -1.0 };
-                    let (x, z) = (sinal(0) * lado, sinal(2) * lado);
-                    [x * giro.cos() - z * giro.sin(), 1.05 + sinal(1) * lado, x * giro.sin() + z * giro.cos()]
-                };
-                if vez % 2 != resto { continue; }
-                for i in 0..8_u32 { for b in 0..3 { if i >> b & 1 == 0 { linha(&mut v, canto(i), canto(i | 1 << b), 4, cor, 0.45); } } }
-            }
-        }
-        "arcoiris" => {
-            for i in 0..20 {
-                let f = f64::from(i) / 20.0;
-                v.push((roda(0.9, f * TAU * 1.5 + t * 0.09, f * 2.1), arco_iris(f + t * 0.004), 0.95));
-            }
-        }
-        "pulso" => {
-            for k in 0..3 {
-                let f = (t * 0.022 + f64::from(k) / 3.0) % 1.0;
-                #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-                let cor = [(255.0 * (1.0 - f * 0.6)) as u8, (120.0 * (1.0 - f)) as u8, 60];
-                v.extend((0..14).map(|i| (roda(0.3 + f * 1.5, f64::from(i) * TAU / 14.0 + f64::from(k), 0.1 + f * 0.25), cor, 0.7)));
-            }
-        }
-        "correntes" => {
-            // Quatro correntes saem do chão e prendem o peito.
-            for k in 0..4 {
-                let a = f64::from(k) * PI / 2.0 + 0.4;
-                for i in 0..8 {
-                    let f = f64::from(i) / 8.0;
-                    let mole = (f * PI).sin() * (0.22 + (t * 0.05).sin() * 0.05);
-                    v.push((roda(1.6 - f * 1.15, a, 0.05 + f * 1.25 - mole), if (i as u64 + vez / 2) % 8 == 0 { [255, 120, 60] } else if i % 2 == 0 { [70, 72, 84] } else { [150, 152, 165] }, 0.75));
-                }
-            }
-        }
-        _ => {}
-    }
-    v
 }
 
 #[cfg(test)]
@@ -216,16 +85,18 @@ mod tests {
     use crate::zonas::ENFEITES;
 
     #[test]
-    fn toda_forma_desenha_perto_do_corpo_e_sem_pesar() {
-        for e in ENFEITES.iter().filter(|e| e.tipo == 3) {
-            let mut total = 0;
-            for i in 0..600 {
-                let v = desenhar(e.chave, i * PASSO);
-                total += v.len();
-                assert!(v.len() <= 80, "{} desenha {} pontos de uma vez", e.chave, v.len());
-                assert!(v.iter().all(|(p, _, g)| p[0].hypot(p[2]) < 2.2 && (-0.2..3.4).contains(&p[1]) && *g > 0.0), "{} saiu do lugar", e.chave);
+    fn todo_efeito_tem_modelo_e_giro_valido() {
+        let pasta = concat!(env!("CARGO_MANIFEST_DIR"), "/resources/assets/eldravar/items/fx/");
+        for e in ENFEITES.iter().filter(|e| matches!(e.tipo, 2 | 3)) {
+            let v = partes(e.chave);
+            assert!((1..=3).contains(&v.len()), "{} sem modelo", e.chave);
+            for p in v {
+                assert!(std::path::Path::new(&format!("{pasta}{}.json", p.modelo)).exists(), "falta {}", p.modelo);
+                for q in [0, 7, 1_000_003, 90_000_000] {
+                    let r = p.rotacao(q, -137.0);
+                    assert!((r.iter().map(|x| x * x).sum::<f32>() - 1.0).abs() < 1e-3, "{}: {r:?}", p.modelo);
+                }
             }
-            assert!((600..600 * 52).contains(&total), "{}: {} pontos por desenho", e.chave, total / 600);
         }
     }
 
@@ -233,7 +104,7 @@ mod tests {
     #[test]
     #[ignore = "só escreve a prévia"]
     fn previa() {
-        let tudo: std::collections::BTreeMap<_, _> = ENFEITES.iter().filter(|e| e.tipo == 3).map(|e| (e.chave, (e.nome, (0..60).map(|i| desenhar(e.chave, 200 + i * PASSO)).collect::<Vec<_>>()))).collect();
+        let tudo: Vec<_> = ENFEITES.iter().filter(|e| matches!(e.tipo, 2 | 3)).map(|e| (e.chave, e.nome, partes(e.chave).iter().map(|p| (p.modelo, p.altura, p.escala, (0..48).map(|i| p.rotacao(200 + i * 2, 0.0)).collect::<Vec<_>>())).collect::<Vec<_>>())).collect();
         std::fs::write(std::env::var("FORMAS").unwrap(), serde_json::to_vec(&tudo).unwrap()).unwrap();
     }
 }

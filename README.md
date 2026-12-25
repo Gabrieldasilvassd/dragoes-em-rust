@@ -9,7 +9,7 @@
 <p align="center"><a href="https://github.com/Gabrieldasilvassd/dragoes-em-rust/releases/latest/download/Instalar-Eldravar.exe"><img src="docs/botao-jogar.png" width="460" alt="Baixar e jogar: instalador para Windows"></a></p>
 
 <p align="center">
-<a href="#como-jogar">Como jogar</a> · <a href="#dragões">Dragões</a> · <a href="#o-mundo">O mundo</a> · <a href="#ilhas-do-céu">Ilhas do céu</a> · <a href="#comandos">Comandos</a> · <a href="#o-que-vem-por-aí">O que vem por aí</a>
+<a href="#como-jogar">Como jogar</a> · <a href="#dragões">Dragões</a> · <a href="#o-mundo">O mundo</a> · <a href="#ilhas-do-céu">Ilhas do céu</a> · <a href="#loja-de-efeitos">Loja de efeitos</a> · <a href="#comandos">Comandos</a> · <a href="#o-que-vem-por-aí">O que vem por aí</a>
 </p>
 
 Crie um dragão desde o ovo, voe e lute montado nele. Escolha um reino, monte seu clã, compre sua terra ou suma pelo mapa: **o mundo é aberto e ninguém é obrigado a seguir a história.**
@@ -140,12 +140,28 @@ Cace nas ilhas, junte material e suba **20 níveis de evolução**. A masmorra a
 
 > A roleta só usa coroas ganhas no jogo. Nada aqui é vendido por dinheiro de verdade.
 
+## Loja de efeitos
+
+<p align="center"><img src="docs/efeitos.gif" width="100%" alt="Asas e efeitos especiais em movimento: raios, círculo mágico, molécula, galáxia, dragão serpente e outros"></p>
+
+Use `/efeitos` para abrir a loja: **71 efeitos** entre rastros, auras, asas, especiais e efeitos de ação, que aparecem quando você acerta um golpe, quebra um bloco ou derrota alguém. Dá para **experimentar de graça por 15 segundos** antes de comprar.
+
+<p align="center"><img src="docs/loja.png" alt="Tela da loja: abas de efeitos, itens comprados com sinal verde, itens trancados com cadeado e os botões Experimentar e Comprar"></p>
+
+<details>
+<summary><b>Ver os rastros</b></summary>
+
+<p align="center"><img src="docs/rastros.gif" alt="Rastros em movimento atrás do personagem"></p>
+
+</details>
+
 ## Comandos
 
 | Para | Use |
 | --- | --- |
 | Abrir tudo em botões | `/menu` |
 | Viajar | `/spawn` `/warp` `/casa` `/lobby` |
+| Voltar do lobby ao mundo aberto | `/mundo` |
 | Caçar e evoluir | `/pve` `/dungeon` `/evoluir` |
 | Lutar com outros jogadores | `/duelo` `/pvp` |
 | Cuidar do dinheiro | `/saldo` `/pagar` `/mercado` |
@@ -177,11 +193,12 @@ Para montar o seu launcher, coloque `ip:porta` em `launcher/endereco.txt` e rode
 
 ## Licença e créditos
 
-[LGPL-3.0](LICENSE). As construções, o código de Eldravar e o Trovaal são originais. O servidor roda sobre o [moddedMC](https://github.com/devmogged/moddedMC-rust).
+[LGPL-3.0](LICENSE), menos o arquivo dos movimentos, explicado abaixo. As construções, o código de Eldravar e o Trovaal são originais. O servidor roda sobre o [moddedMC](https://github.com/devmogged/moddedMC-rust).
 
 - Os modelos, texturas e animações dos dragões de fogo, gelo e raio, assim como a arte das espadas, armaduras e materiais deles (incluindo o ícone dos ovos), vêm do [Ice and Fire](https://github.com/AlexModGuy/Ice_and_Fire), de **Alexthe666** e **Raptorfarian**, sob a LGPL-3.0. Foram convertidos para funcionar no moddedMC.
+- Os movimentos dos rastros e das auras (`mods/eldravar/src/movimentos.rs`) foram adaptados do plugin [PlayerParticles](https://github.com/Rosewood-Development/PlayerParticles), de **Esophose** (Rosewood Development). Foram reescritos de Java para Rust, com medidas próprias e menos partículas. **Esse arquivo segue a licença do original, [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/):** dê o crédito, não use para ganhar dinheiro e compartilhe do mesmo jeito.
 - O código também conhece seis dragões do mod **Isle of Berk**, usados com permissão dos autores e sem fins comerciais. A arte deles não está neste repositório, então quem compilar daqui verá essas raças sem visual.
 
 O projeto não tem ligação com a Mojang nem com a Microsoft.
 
-*As imagens das ilhas, de Pedralva, de Brasmonte, da casa e do Trovaal foram desenhadas fora do jogo, com os modelos e as construções reais.*
+*As imagens das ilhas, de Pedralva, de Brasmonte, da casa, do Trovaal, dos efeitos e da loja foram desenhadas fora do jogo, com os modelos e as construções reais.*

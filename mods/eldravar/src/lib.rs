@@ -4,6 +4,7 @@ mod evento;
 mod historia;
 mod reino;
 mod formas;
+mod movimentos;
 mod zonas;
 
 use moddedmc_api::{
@@ -39,6 +40,12 @@ impl Mod for Eldravar {
         let itens = items::require().map_err(|_| RegistrationError::InvalidDefinition)?;
         for (id, model, display_name) in ITENS {
             itens.add_item(reg, &Item { id, model, display_name, carrier: "minecraft:paper" })?;
+        }
+        // O pacote de recursos só leva a arte de itens registrados: sem isto, os modelos dos efeitos e os ícones da loja não chegam a quem joga.
+        let pecas: std::collections::BTreeSet<&str> = formas::FORMAS.iter().flat_map(|f| f.1).map(|p| p.modelo).collect();
+        let arte = pecas.into_iter().map(|p| format!("fx/{p}")).chain(zonas::ENFEITES.iter().flat_map(|e| ["", "_seu", "_preso"].map(|s| format!("loja/{}{s}", e.chave))));
+        for a in arte {
+            itens.add_item(reg, &Item { id: &format!("eldravar:{a}"), model: &format!("eldravar:item/{a}"), display_name: "Efeito", carrier: "minecraft:paper" })?;
         }
         reino::register(reg)
     }

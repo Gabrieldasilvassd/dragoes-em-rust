@@ -147,12 +147,131 @@ wait 1.1
 bot cmd efeitos esconder
 await 5 outros veem
 wait 1.1
-bot cmd efeitos
-await 5 Especiais: Correntes
+bot cmd efeitos especial
+wait 0.6
+bot expect slot 25 eldravar:loja/correntes_seu 1
+bot inventory-close
 wait 1.1
 bot cmd efeitos esconder
 await 5 voltou a ver
 wait 1.1
+# auras com os movimentos do PlayerParticles, junto com o especial
+cmd give ana eldravar:coroa 2000
+wait 0.5
+bot cmd depositar 2000
+await 5 guardou 2000
+wait 1.1
+cmd give ana eldravar:coroa 2000
+wait 0.5
+bot cmd depositar 2000
+await 5 guardou 2000
+wait 1.1
+cmd give ana eldravar:coroa 2000
+wait 0.5
+bot cmd depositar 2000
+await 5 guardou 2000
+wait 1.1
+bot cmd efeitos comprar brasas
+await 5 usando Anel de Brasas
+wait 1.1
+bot cmd efeitos comprar invocacao
+await 5 usando Invoca
+wait 1.1
+bot cmd efeitos comprar icosfera
+await 5 usando Esfera Estelar
+wait 1.1
+# a loja: abas, ver, experimentar, comprar, tirar e usar com cliques
+bot cmd efeitos
+wait 0.6
+bot expect slot 10 eldravar:loja/fumaca 1
+bot inventory-click 3 left
+wait 0.6
+bot expect slot 11 eldravar:loja/brasas_seu 1
+bot expect slot 38 eldravar:loja/espirito_preso 1
+bot inventory-click 37 left
+wait 0.6
+bot expect slot 4 eldravar:loja/borboleta 1
+bot inventory-click 11 left
+await 5 Experimentando Borboleta
+await 25 O teste de Borboleta
+bot cmd efeitos aura
+wait 0.6
+bot expect slot 37 eldravar:loja/borboleta 1
+bot inventory-click 37 left
+wait 0.6
+bot inventory-click 13 left
+await 5 usando Borboleta
+wait 0.6
+bot expect slot 37 eldravar:loja/borboleta_seu 1
+bot inventory-click 37 left
+await 5 Enfeite guardado
+wait 0.6
+# Shift+clique não faz nada
+bot inventory-click 37 shift-left
+wait 0.6
+bot expect slot 37 eldravar:loja/borboleta_seu 1
+bot inventory-click 37 left
+await 5 usando Borboleta
+wait 0.6
+bot inventory-click 2 left
+wait 0.6
+bot inventory-click 16 left
+wait 0.6
+bot inventory-click 13 left
+await 5 usando Vaga
+wait 0.6
+# trancado: o botão de comprar não existe e nada vai para a mochila
+bot inventory-click 4 left
+wait 0.6
+bot expect slot 13 eldravar:loja/asas_dragao_preso 1
+bot inventory-click 13 left
+wait 0.6
+bot expect slot 4 eldravar:loja/asas_dragao_preso 1
+bot expect slot 13 minecraft:barrier 1
+bot inventory-click 13 shift-left
+wait 0.6
+bot expect slot 13 minecraft:barrier 1
+bot inventory-click 15 left
+wait 0.6
+bot inventory-click 6 left
+wait 0.6
+bot inventory-click 14 left
+wait 0.6
+bot inventory-click 13 left
+await 5 usando M
+wait 0.6
+bot inventory-click 49 left
+wait 1.1
+bot cmd efeitos acao
+wait 0.6
+bot expect slot 14 eldravar:loja/acao_trovao_seu 1
+bot inventory-close
+wait 1.1
+# os modelos 3D vão presos no corpo: trocar, tirar, viajar, morrer, voltar
+await-cmd 6 eldravar:fx/corrente && execute at ana run data get entity @e[type=minecraft:item_display,distance=..4,sort=nearest,limit=1] item.components."minecraft:item_model"
+bot cmd efeitos comprar asas_fogo
+await 5 usando Asas de Fogo
+wait 1.1
+bot cmd efeitos usar halo
+await 5 usando Halo
+await-cmd 6 Count: 3$ && execute at ana if entity @e[type=minecraft:item_display,distance=..6]
+wait 1.1
+bot cmd efeitos comprar aura_fogo
+await 5 usando Aura de Fogo
+await-cmd 6 Count: 5$ && execute at ana if entity @e[type=minecraft:item_display,distance=..6]
+wait 1.1
+cmd tp ana 1025.5 100 1020.5
+wait 2
+await-cmd 6 Count: 5$ && execute at ana if entity @e[type=minecraft:item_display,distance=..6]
+cmd kill ana
+wait 1
+bot respawn
+wait 3
+await-cmd 6 Count: 5$ && execute at ana if entity @e[type=minecraft:item_display,distance=..6]
+await-cmd 6 Count: 5$ && execute if entity @e[type=minecraft:item_display]
+wait 1.1
+bot cmd efeitos usar correntes
+await 5 usando Correntes
 # caça: nasce monstro com nome e o material cai
 bot cmd pve bosque
 await-cmd 8 Test passed && execute if entity @a[name=ana,x=20000,y=216,z=20666,distance=..4]
@@ -170,7 +289,10 @@ cmd summon minecraft:zombie 19998.5 216 20620.5 {NoAI:1b,Tags:["alvo8"]}
 cmd summon minecraft:zombie 19999.5 216 20620.5 {NoAI:1b,Tags:["alvo9"]}
 cmd summon minecraft:zombie 20000.5 216 20620.5 {NoAI:1b,Tags:["alvo10"]}
 cmd summon minecraft:zombie 20001.5 216 20620.5 {NoAI:1b,Tags:["alvo11"]}
+bot particles-clear
 cmd damage @e[tag=alvo0,limit=1] 100 minecraft:player_attack by ana
+wait 0.4
+bot expect particle minecraft:electric_spark near 19990.5 217 20620.5 within 0.3 count 12
 cmd damage @e[tag=alvo1,limit=1] 100 minecraft:player_attack by ana
 cmd damage @e[tag=alvo2,limit=1] 100 minecraft:player_attack by ana
 cmd damage @e[tag=alvo3,limit=1] 100 minecraft:player_attack by ana
@@ -261,6 +383,8 @@ await-cmd 10 is 35 && attribute ana minecraft:max_health get
 bot cmd evoluir
 await 5 n.vel 15 de 20
 wait 1
-bot cmd efeitos
-await 5 Especiais: Correntes
+bot cmd efeitos especial
+wait 0.6
+bot expect slot 25 eldravar:loja/correntes_seu 1
+bot inventory-close
 stop

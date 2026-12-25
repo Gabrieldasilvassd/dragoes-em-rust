@@ -42,6 +42,7 @@ wait 1
 await-cmd 5 Found no matching|No items were found|Cleared 0|No items && clear beto minecraft:written_book 0
 cmd op ana
 await-cmd 8 Found 1 matching && clear ana minecraft:written_book 0
+await-cmd 5 shadow_color: 0 && data get entity ana Inventory
 # lobby: chega, não perde vida e quem cai volta
 botselect ana
 bot cmd lobby
@@ -54,6 +55,18 @@ cmd summon minecraft:zombie 20002.5 216 20084.5 {NoAI:1b,Tags:["intruso"]}
 await-cmd 6 Test failed && execute if entity @e[tag=intruso]
 cmd tp ana 20020.5 150 20088.5
 await-cmd 8 Test passed && execute if entity @a[name=ana,x=20000,y=216,z=20088,distance=..4]
+# /mundo volta para onde a pessoa estava, não para a capital
+bot cmd mundo
+await 5 Viagem em 3 segundos
+await-cmd 8 Test passed && execute if entity @a[name=ana,x=1010,y=100,z=1010,distance=..3]
+bot cmd mundo
+await 5 est. no mundo aberto
+wait 1.1
+bot cmd lobby
+await 5 Viagem em 3 segundos
+await 8 use /mundo
+await-cmd 8 Test passed && execute if entity @a[name=ana,x=20000,y=216,z=20088,distance=..4]
+wait 1.1
 # roleta: um giro grátis e o segundo cobra
 bot cmd roleta
 await 5 Roleta da Sorte.*grátis|Roleta da Sorte
@@ -76,10 +89,14 @@ await 5 pede o n.vel 10
 bot cmd efeitos comprar fumaca
 await 5 usando Fuma|j. . seu
 bot cmd efeitos
-await 5 Rastros: Fuma
+wait 0.6
+bot expect slot 10 eldravar:loja/fumaca_seu 1
+bot inventory-close
 # especial: precisa de nível, e só o que é seu dá para usar
 bot cmd efeitos especial
-await 5 na roleta
+wait 0.6
+bot expect slot 29 eldravar:loja/coroa_preso 1
+bot inventory-close
 wait 0.5
 bot cmd efeitos comprar molecula
 await 5 pede o n.vel 6
@@ -87,158 +104,159 @@ bot cmd efeitos usar raios
 await 5 Esse ainda n
 wait 0.5
 # luzes: a acesa muda de lugar; clicar em todas acerta pelo menos uma
-cmd tp ana 19945.5 216 19946.5
+# perto da parede: de mais longe a fileira de cima fica fora do alcance do braço
+cmd tp ana 19945.5 216 19944.8
 wait 0.5
 bot cmd jogo luzes
 await 5 Valendo
-bot look 150.3 15.5
+bot look 132.0 22.6
 wait 0.12
 bot use 19943 216 19942 south
-bot look 164.1 17.1
+bot look 150.9 28.5
 wait 0.12
 bot use 19944 216 19942 south
-bot look -180.0 17.7
+bot look -180.0 31.9
 wait 0.12
 bot use 19945 216 19942 south
-bot look -164.1 17.1
+bot look -150.9 28.5
 wait 0.12
 bot use 19946 216 19942 south
-bot look -150.3 15.5
+bot look -132.0 22.6
 wait 0.12
 bot use 19947 216 19942 south
-bot look 150.3 1.7
+bot look 132.0 2.6
 wait 0.12
 bot use 19943 217 19942 south
-bot look 164.1 1.9
+bot look 150.9 3.3
 wait 0.12
 bot use 19944 217 19942 south
-bot look -180.0 2.0
+bot look -180.0 3.8
 wait 0.12
 bot use 19945 217 19942 south
-bot look -164.1 1.9
+bot look -150.9 3.3
 wait 0.12
 bot use 19946 217 19942 south
-bot look -150.3 1.7
+bot look -132.0 2.6
 wait 0.12
 bot use 19947 217 19942 south
-bot look 150.3 -12.3
+bot look 132.0 -18.1
 wait 0.12
 bot use 19943 218 19942 south
-bot look 164.1 -13.6
+bot look 150.9 -23.1
 wait 0.12
 bot use 19944 218 19942 south
-bot look -180.0 -14.1
+bot look -180.0 -26.1
 wait 0.12
 bot use 19945 218 19942 south
-bot look -164.1 -13.6
+bot look -150.9 -23.1
 wait 0.12
 bot use 19946 218 19942 south
-bot look -150.3 -12.3
+bot look -132.0 -18.1
 wait 0.12
 bot use 19947 218 19942 south
-bot look 150.3 -25.0
+bot look 132.0 -34.9
 wait 0.12
 bot use 19943 219 19942 south
-bot look 164.1 -27.3
+bot look 150.9 -42.4
 wait 0.12
 bot use 19944 219 19942 south
-bot look -180.0 -28.2
+bot look -180.0 -46.2
 wait 0.12
 bot use 19945 219 19942 south
-bot look -164.1 -27.3
+bot look -150.9 -42.4
 wait 0.12
 bot use 19946 219 19942 south
-bot look -150.3 -25.0
+bot look -132.0 -34.9
 wait 0.12
 bot use 19947 219 19942 south
-bot look 150.3 -35.5
+bot look 132.0 -46.9
 wait 0.12
 bot use 19943 220 19942 south
-bot look 164.1 -38.4
+bot look 150.9 -54.4
 wait 0.12
 bot use 19944 220 19942 south
-bot look -180.0 -39.4
+bot look -180.0 -58.0
 wait 0.12
 bot use 19945 220 19942 south
-bot look -164.1 -38.4
+bot look -150.9 -54.4
 wait 0.12
 bot use 19946 220 19942 south
-bot look -150.3 -35.5
+bot look -132.0 -46.9
 wait 0.12
 bot use 19947 220 19942 south
-bot look 150.3 15.5
+bot look 132.0 22.6
 wait 0.12
 bot use 19943 216 19942 south
-bot look 164.1 17.1
+bot look 150.9 28.5
 wait 0.12
 bot use 19944 216 19942 south
-bot look -180.0 17.7
+bot look -180.0 31.9
 wait 0.12
 bot use 19945 216 19942 south
-bot look -164.1 17.1
+bot look -150.9 28.5
 wait 0.12
 bot use 19946 216 19942 south
-bot look -150.3 15.5
+bot look -132.0 22.6
 wait 0.12
 bot use 19947 216 19942 south
-bot look 150.3 1.7
+bot look 132.0 2.6
 wait 0.12
 bot use 19943 217 19942 south
-bot look 164.1 1.9
+bot look 150.9 3.3
 wait 0.12
 bot use 19944 217 19942 south
-bot look -180.0 2.0
+bot look -180.0 3.8
 wait 0.12
 bot use 19945 217 19942 south
-bot look -164.1 1.9
+bot look -150.9 3.3
 wait 0.12
 bot use 19946 217 19942 south
-bot look -150.3 1.7
+bot look -132.0 2.6
 wait 0.12
 bot use 19947 217 19942 south
-bot look 150.3 -12.3
+bot look 132.0 -18.1
 wait 0.12
 bot use 19943 218 19942 south
-bot look 164.1 -13.6
+bot look 150.9 -23.1
 wait 0.12
 bot use 19944 218 19942 south
-bot look -180.0 -14.1
+bot look -180.0 -26.1
 wait 0.12
 bot use 19945 218 19942 south
-bot look -164.1 -13.6
+bot look -150.9 -23.1
 wait 0.12
 bot use 19946 218 19942 south
-bot look -150.3 -12.3
+bot look -132.0 -18.1
 wait 0.12
 bot use 19947 218 19942 south
-bot look 150.3 -25.0
+bot look 132.0 -34.9
 wait 0.12
 bot use 19943 219 19942 south
-bot look 164.1 -27.3
+bot look 150.9 -42.4
 wait 0.12
 bot use 19944 219 19942 south
-bot look -180.0 -28.2
+bot look -180.0 -46.2
 wait 0.12
 bot use 19945 219 19942 south
-bot look -164.1 -27.3
+bot look -150.9 -42.4
 wait 0.12
 bot use 19946 219 19942 south
-bot look -150.3 -25.0
+bot look -132.0 -34.9
 wait 0.12
 bot use 19947 219 19942 south
-bot look 150.3 -35.5
+bot look 132.0 -46.9
 wait 0.12
 bot use 19943 220 19942 south
-bot look 164.1 -38.4
+bot look 150.9 -54.4
 wait 0.12
 bot use 19944 220 19942 south
-bot look -180.0 -39.4
+bot look -180.0 -58.0
 wait 0.12
 bot use 19945 220 19942 south
-bot look -164.1 -38.4
+bot look -150.9 -54.4
 wait 0.12
 bot use 19946 220 19942 south
-bot look -150.3 -35.5
+bot look -132.0 -46.9
 wait 0.12
 bot use 19947 220 19942 south
 await 40 acertou [1-9]\d* luzes

@@ -99,3 +99,5 @@ item = lambda i, w, q=0: {'type': 'minecraft:item', 'name': f'{NS}:{i}', 'weight
 tabela = lambda t, w, q: {'type': 'minecraft:loot_table', 'value': f'minecraft:gameplay/fishing/{t}', 'weight': w, 'quality': q}
 grava('data/minecraft/loot_table/gameplay/fishing.json', {'type': 'minecraft:fishing', 'pools': [{'rolls': 1, 'entries': [tabela('fish', 52, -1), tabela('junk', 8, -2), tabela('treasure', 4, 2), item('carpa_real', 18), item('enguia_da_bruma', 10, 1), item('lucio_de_prata', 6, 1), item('peixe_dragao', 2, 1)]}]})
 print(total, 'pedaços do reino;', len(META['pontos']), 'pontos;', len(META['botoes']), 'botões;', len(NPCS), 'NPCs;', sum(len(n[5]) for n in NPCS), 'ofertas')
+import efeitos
+efeitos.limpa(); efeitos.arte(); efeitos.modelos(); efeitos.loja()

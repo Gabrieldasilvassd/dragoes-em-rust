@@ -1,0 +1,12 @@
+# sobe o servidor e entra: o pacote de recursos fica em run/vpacote para confere_pacote.py
+mods target/mods/eldravar.mmc target/mods/trovaal.mmc
+start
+wait 1
+reject panicked
+botstart ana
+await 40 \[bot\] joined as ana
+wait 1
+cmd give ana eldravar:loja/brasas_seu 1
+wait 0.5
+bot expect slot 37 eldravar:loja/brasas_seu 1
+stop

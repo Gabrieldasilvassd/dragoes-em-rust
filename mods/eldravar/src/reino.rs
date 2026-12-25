@@ -37,6 +37,7 @@ use crate::{
 };
 
 mod aventura;
+mod loja;
 
 type Id = String;
 type Res = Result<String, String>;
@@ -158,6 +159,8 @@ struct Conta {
     uso: [String; 3],
     /// Efeito especial em uso. Fica separado para o registro antigo continuar valendo.
     especial: String,
+    /// Efeito dos golpes, flechas, blocos, abates e teleportes.
+    acao: String,
     /// Não vê os próprios efeitos, para não atrapalhar a mira.
     discreto: bool,
     /// Dia do último giro grátis da roleta.
@@ -165,6 +168,8 @@ struct Conta {
     recordes: BTreeMap<String, u64>,
     duelos: u64,
     abates: u64,
+    /// De onde saiu do mundo aberto para as ilhas do céu; /mundo volta para cá.
+    saida: Option<Local>,
     /// Já recebeu o livro do operador.
     guia: bool,
 }
@@ -442,7 +447,7 @@ pub fn start() -> Result<(), InterfaceUnavailable> {
 }
 
 /// Raiz, descrição e formas de uso. `<x>` é texto, `#x` é número, `!` no início pede operador.
-const COMANDOS: [(&str, &str, &[&str]); 32] = [
+const COMANDOS: [(&str, &str, &[&str]); 33] = [
     ("menu", "Abre o menu de Eldravar", &[""]),
     ("saldo", "Mostra suas coroas guardadas", &[""]),
     ("ricos", "As maiores fortunas", &[""]),
@@ -454,12 +459,13 @@ const COMANDOS: [(&str, &str, &[&str]); 32] = [
     ("marcarcasa", "Marca uma casa onde você está", &["", "<nome>"]),
     ("apagarcasa", "Apaga uma casa", &["<nome>"]),
     ("lobby", "Viaja para o lobby, sem luta e sem fome", &[""]),
+    ("mundo", "Volta das ilhas para onde você estava no mundo aberto", &[""]),
     ("pve", "Áreas de caça, com material para evoluir", &["", "bosque", "cripta", "fornalha"]),
     ("pvp", "Viaja para o Campo de Batalha", &[""]),
     ("duelo", "Desafia alguém na arena", &["", "aceitar", "assistir", "<jogador>"]),
     ("dungeon", "Viaja para a Masmorra e começa as ondas", &["", "comecar"]),
     ("evoluir", "Sobe de nível com material e coroas", &["", "subir"]),
-    ("efeitos", "Rastros, asas e auras", &["", "rastro", "aura", "asas", "especial", "esconder", "usar <nome>", "comprar <nome>", "tirar"]),
+    ("efeitos", "Rastros, asas e auras", &["", "rastro", "aura", "asas", "especial", "acao", "esconder", "usar <nome>", "comprar <nome>", "provar <nome>", "tirar"]),
     ("roleta", "Roleta da Sorte, paga com coroas do jogo", &["", "girar"]),
     ("jogo", "Jogos do lobby e recordes", &["", "chao", "luzes", "torre", "sair"]),
     ("spawn", "Viaja para Pedralva", &[""]),
@@ -508,6 +514,9 @@ pub fn register(reg: &mut Registry<'_>) -> Result<(), RegistrationError> {
     api.interaction.on_explosion_blocks(reg, explosao)?;
     player_damage::require().map_err(|_| RegistrationError::InvalidDefinition)?.on_pre_damage_with_source(reg, poupar)?;
     living_death::require().map_err(|_| RegistrationError::InvalidDefinition)?.subscribe(reg, abate)?;
+    entities::require().map_err(|_| RegistrationError::InvalidDefinition)?.on_any_damage_accepted(reg, aventura::acertou)?;
+    moddedmc_api::block_output::require().map_err(|_| RegistrationError::InvalidDefinition)?.on_player_break(reg, aventura::quebrou)?;
+    loja::register(reg)?;
     api.vida.on_player_join(reg, |world, player, uuid| {
         let id = hex(uuid);
         if let Err(e) = conhecer(world, player, &id) {
@@ -753,7 +762,7 @@ fn executar(world: World<'_>, quem: Option<&Quem<'_>>, origem: Option<([f64; 3],
     match (raiz, sub) {
         ("menu", _) => {
             let (coroas, rank, cla) = ver(world, |d| (d.contas.get(eu).map_or(0, |c| c.coroas), RANKS[d.nivel(eu)].nome, d.cla_de(eu).unwrap_or("nenhum").to_string()))?;
-            mostrar(q, "Eldravar", format!("Saldo: {coroas} coroas\nRank: {rank}\nClã: {cla}"), &[("Ir para o lobby", "lobby"), ("Ir para Pedralva", "spawn"), ("Minha casa", "casa"), ("Marcar casa aqui", "marcarcasa"), ("Lugares públicos", "warp"), ("A história", "historia"), ("Missões do dia", "missao"), ("Eventos da semana", "evento"), ("Mercado", "mercado"), ("Kits", "kit"), ("Meu clã", "cla"), ("Este terreno", "terreno"), ("Casa do dragão", "casadragao"), ("Guardar moedas", "depositar"), ("Mais ricos", "ricos")].map(|(a, b)| (a.into(), b.into())))
+            mostrar(q, "Eldravar", format!("Saldo: {coroas} coroas\nRank: {rank}\nClã: {cla}"), &[("Ir para o lobby", "lobby"), ("Voltar ao mundo aberto", "mundo"), ("Ir para Pedralva", "spawn"), ("Minha casa", "casa"), ("Marcar casa aqui", "marcarcasa"), ("Lugares públicos", "warp"), ("A história", "historia"), ("Missões do dia", "missao"), ("Eventos da semana", "evento"), ("Mercado", "mercado"), ("Kits", "kit"), ("Meu clã", "cla"), ("Este terreno", "terreno"), ("Casa do dragão", "casadragao"), ("Guardar moedas", "depositar"), ("Mais ricos", "ricos")].map(|(a, b)| (a.into(), b.into())))
         }
         ("saldo", _) => ver(world, |d| format!("Você tem {} coroas guardadas.", d.contas.get(eu).map_or(0, |c| c.coroas))),
         ("ricos", _) => ver(world, |d| {
@@ -981,7 +990,7 @@ fn executar(world: World<'_>, quem: Option<&Quem<'_>>, origem: Option<([f64; 3],
             esperar(world, eu, &format!("tesouro-{lugar}"), DIA, premio, "Você já pegou sua parte daqui")?;
             Ok(format!("Você achou {premio} coroas! Elas foram para o seu saldo. Volte amanhã."))
         }
-        ("lobby" | "ir" | "pve" | "pvp" | "duelo" | "dungeon" | "evoluir" | "efeitos" | "roleta" | "jogo", _) => aventura::comando(world, q, pos, raiz, sub, args),
+        ("lobby" | "mundo" | "ir" | "pve" | "pvp" | "duelo" | "dungeon" | "evoluir" | "efeitos" | "roleta" | "jogo", _) => aventura::comando(world, q, pos, raiz, sub, args),
         ("guia", _) => aventura::guia(world, q),
         ("historia", _) => historia(world, q, pos[1], sub, args),
         ("cla", _) => cla(world, q, sub, args),
@@ -1306,6 +1315,7 @@ fn abate(m: living_death::Death<'_>) -> Vec<Vec<u8>> {
     {
         tranca(&ABATES).push((hex(id), n));
     }
+    aventura::derrubou(&m);
     aventura::espolio(&m)
 }
 
@@ -1587,6 +1597,12 @@ fn tique(world: World<'_>, tick: u64, _: &[ContentEvent]) {
                 }
                 if !api.travel.teleport(e, &v.para.dim, v.para.pos, v.para.olhar[0], v.para.olhar[1], |_| ()) {
                     api.mobs.message(e, "Não consegui levar você até lá.", false);
+                } else if crate::zonas::em(v.para.pos).is_some() && v.para.dim == SUPERFICIE {
+                    if world.dimension_id() != Some(SUPERFICIE) || crate::zonas::em(v.de).is_none() {
+                        let saida = Local { dim: world.dimension_id().unwrap_or(SUPERFICIE).into(), pos: v.de, olhar: [0.0; 2] };
+                        let _ = mudar(world, |d| { d.conta(&hex(v.id)).saida = Some(saida); Ok(String::new()) });
+                    }
+                    api.mobs.message(e, "Para voltar ao mundo aberto, use /mundo.", false);
                 }
                 false
             })
