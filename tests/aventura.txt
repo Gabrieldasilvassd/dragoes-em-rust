@@ -1,0 +1,264 @@
+# Lobby em plataforma vazia: livro do operador, proteção, roleta, enfeites e os três jogos.
+mods target/mods/eldravar.mmc target/mods/trovaal.mmc
+start
+wait 1
+reject panicked
+cmd gamerule minecraft:spawn_mobs false
+cmd difficulty normal
+cmd forceload add 19920 19920 20110 20110
+cmd forceload add 20576 19976 20640 20040
+cmd forceload add 19310 19910 19490 20090
+cmd forceload add 19960 20560 20040 20700
+cmd forceload add 19960 19360 20040 19480
+await-cmd 40 Successfully filled && fill 19940 215 19985 19985 215 20015 minecraft:stone
+await-cmd 40 Successfully filled && fill 19986 215 20075 20014 215 20100 minecraft:stone
+await-cmd 40 Successfully filled && fill 19935 215 19935 19960 215 19960 minecraft:stone
+await-cmd 40 Successfully filled && fill 20580 215 19980 20620 215 20020 minecraft:stone
+await-cmd 40 Successfully filled && fill 19320 215 19920 19400 215 20080 minecraft:stone
+await-cmd 40 Successfully filled && fill 19401 215 19920 19480 215 20080 minecraft:stone
+await-cmd 40 Successfully filled && fill 19970 215 20590 20030 215 20690 minecraft:stone
+await-cmd 40 Successfully filled && fill 19970 215 19370 20030 215 19470 minecraft:stone
+cmd fill 20067 216 19945 20068 216 19946 minecraft:stone
+cmd fill 20043 226 19944 20044 226 19945 minecraft:stone
+cmd fill 20067 236 19946 20068 236 19947 minecraft:stone
+cmd fill 20043 246 19943 20044 246 19944 minecraft:stone
+cmd fill 19943 216 19942 19947 220 19942 minecraft:redstone_lamp
+await-cmd 40 Successfully filled && fill 1000 99 1000 1050 99 1050 minecraft:stone
+cmd execute positioned 1025.5 100 1025.5 run marcarwarp spawn
+cmd forceload add 1000 1000 1050 1050
+botstart ana
+await 40 \[bot\] joined as ana
+botstart beto
+await 40 \[bot\] joined as beto
+wait 1
+cmd gamemode survival @a
+cmd tp ana 1010.5 100 1010.5
+cmd tp beto 1012.5 100 1010.5
+wait 1
+# livro só para operador
+botselect beto
+bot cmd guia
+wait 1
+await-cmd 5 Found no matching|No items were found|Cleared 0|No items && clear beto minecraft:written_book 0
+cmd op ana
+await-cmd 8 Found 1 matching && clear ana minecraft:written_book 0
+# lobby: chega, não perde vida e quem cai volta
+botselect ana
+bot cmd lobby
+await 5 Viagem em 3 segundos
+await-cmd 8 Test passed && execute if entity @a[name=ana,x=20000,y=216,z=20088,distance=..4]
+wait 0.5
+cmd damage ana 8 minecraft:generic
+await-cmd 5 20f && data get entity ana Health
+cmd summon minecraft:zombie 20002.5 216 20084.5 {NoAI:1b,Tags:["intruso"]}
+await-cmd 6 Test failed && execute if entity @e[tag=intruso]
+cmd tp ana 20020.5 150 20088.5
+await-cmd 8 Test passed && execute if entity @a[name=ana,x=20000,y=216,z=20088,distance=..4]
+# roleta: um giro grátis e o segundo cobra
+bot cmd roleta
+await 5 Roleta da Sorte.*grátis|Roleta da Sorte
+bot cmd roleta girar
+await 5 roda est. girando
+await 12 Roleta:.*voc
+wait 0.5
+cmd give ana eldravar:coroa 2000
+wait 0.5
+bot cmd depositar 2000
+wait 1
+bot cmd roleta girar
+await 12 Roleta:.*voc
+wait 0.5
+# enfeites
+bot cmd efeitos comprar asas_anjo
+await 5 s. sai na roleta
+bot cmd efeitos comprar asas_fogo
+await 5 pede o n.vel 10
+bot cmd efeitos comprar fumaca
+await 5 usando Fuma|j. . seu
+bot cmd efeitos
+await 5 Rastros: Fuma
+# luzes: a acesa muda de lugar; clicar em todas acerta pelo menos uma
+cmd tp ana 19945.5 216 19946.5
+wait 0.5
+bot cmd jogo luzes
+await 5 Valendo
+bot look 150.3 15.5
+wait 0.12
+bot use 19943 216 19942 south
+bot look 164.1 17.1
+wait 0.12
+bot use 19944 216 19942 south
+bot look -180.0 17.7
+wait 0.12
+bot use 19945 216 19942 south
+bot look -164.1 17.1
+wait 0.12
+bot use 19946 216 19942 south
+bot look -150.3 15.5
+wait 0.12
+bot use 19947 216 19942 south
+bot look 150.3 1.7
+wait 0.12
+bot use 19943 217 19942 south
+bot look 164.1 1.9
+wait 0.12
+bot use 19944 217 19942 south
+bot look -180.0 2.0
+wait 0.12
+bot use 19945 217 19942 south
+bot look -164.1 1.9
+wait 0.12
+bot use 19946 217 19942 south
+bot look -150.3 1.7
+wait 0.12
+bot use 19947 217 19942 south
+bot look 150.3 -12.3
+wait 0.12
+bot use 19943 218 19942 south
+bot look 164.1 -13.6
+wait 0.12
+bot use 19944 218 19942 south
+bot look -180.0 -14.1
+wait 0.12
+bot use 19945 218 19942 south
+bot look -164.1 -13.6
+wait 0.12
+bot use 19946 218 19942 south
+bot look -150.3 -12.3
+wait 0.12
+bot use 19947 218 19942 south
+bot look 150.3 -25.0
+wait 0.12
+bot use 19943 219 19942 south
+bot look 164.1 -27.3
+wait 0.12
+bot use 19944 219 19942 south
+bot look -180.0 -28.2
+wait 0.12
+bot use 19945 219 19942 south
+bot look -164.1 -27.3
+wait 0.12
+bot use 19946 219 19942 south
+bot look -150.3 -25.0
+wait 0.12
+bot use 19947 219 19942 south
+bot look 150.3 -35.5
+wait 0.12
+bot use 19943 220 19942 south
+bot look 164.1 -38.4
+wait 0.12
+bot use 19944 220 19942 south
+bot look -180.0 -39.4
+wait 0.12
+bot use 19945 220 19942 south
+bot look -164.1 -38.4
+wait 0.12
+bot use 19946 220 19942 south
+bot look -150.3 -35.5
+wait 0.12
+bot use 19947 220 19942 south
+bot look 150.3 15.5
+wait 0.12
+bot use 19943 216 19942 south
+bot look 164.1 17.1
+wait 0.12
+bot use 19944 216 19942 south
+bot look -180.0 17.7
+wait 0.12
+bot use 19945 216 19942 south
+bot look -164.1 17.1
+wait 0.12
+bot use 19946 216 19942 south
+bot look -150.3 15.5
+wait 0.12
+bot use 19947 216 19942 south
+bot look 150.3 1.7
+wait 0.12
+bot use 19943 217 19942 south
+bot look 164.1 1.9
+wait 0.12
+bot use 19944 217 19942 south
+bot look -180.0 2.0
+wait 0.12
+bot use 19945 217 19942 south
+bot look -164.1 1.9
+wait 0.12
+bot use 19946 217 19942 south
+bot look -150.3 1.7
+wait 0.12
+bot use 19947 217 19942 south
+bot look 150.3 -12.3
+wait 0.12
+bot use 19943 218 19942 south
+bot look 164.1 -13.6
+wait 0.12
+bot use 19944 218 19942 south
+bot look -180.0 -14.1
+wait 0.12
+bot use 19945 218 19942 south
+bot look -164.1 -13.6
+wait 0.12
+bot use 19946 218 19942 south
+bot look -150.3 -12.3
+wait 0.12
+bot use 19947 218 19942 south
+bot look 150.3 -25.0
+wait 0.12
+bot use 19943 219 19942 south
+bot look 164.1 -27.3
+wait 0.12
+bot use 19944 219 19942 south
+bot look -180.0 -28.2
+wait 0.12
+bot use 19945 219 19942 south
+bot look -164.1 -27.3
+wait 0.12
+bot use 19946 219 19942 south
+bot look -150.3 -25.0
+wait 0.12
+bot use 19947 219 19942 south
+bot look 150.3 -35.5
+wait 0.12
+bot use 19943 220 19942 south
+bot look 164.1 -38.4
+wait 0.12
+bot use 19944 220 19942 south
+bot look -180.0 -39.4
+wait 0.12
+bot use 19945 220 19942 south
+bot look -164.1 -38.4
+wait 0.12
+bot use 19946 220 19942 south
+bot look -150.3 -35.5
+wait 0.12
+bot use 19947 220 19942 south
+await 40 acertou [1-9]\d* luzes
+# torre: controle por controle
+wait 0.5
+cmd tp ana 20068 217 19946
+wait 0.6
+cmd tp ana 20044 227 19945
+wait 0.6
+cmd tp ana 20068 237 19947
+wait 0.6
+cmd tp ana 20044 247 19944
+wait 0.6
+await 5 ana chegou ao topo da torre em .*ganhou 10 coroas
+# chão que some: treino sozinho e partida valendo
+cmd tp ana 20000.5 216 20088.5
+cmd give beto eldravar:coroa 50
+botselect beto
+wait 0.5
+bot cmd depositar 50
+wait 0.5
+bot cmd jogo chao
+await 5 beto abriu uma partida
+botselect ana
+bot cmd jogo chao
+await 5 2 na fila
+await-cmd 25 Test passed && execute if entity @a[name=beto,x=20078,y=228,z=20000,distance=..13]
+wait 4
+await-cmd 5 Test passed && execute if block 20078 227 20000 minecraft:white_concrete
+cmd tp beto 20000.5 216 20088.5
+await 10 ana venceu o Ch.*o que Some e levou 10 coroas
+stop

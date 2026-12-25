@@ -1,0 +1,109 @@
+# Eventos da semana: agenda, participar, tesouro, caçada, prêmio pago uma vez só e resultado guardado.
+mods target/mods/eldravar.mmc target/mods/trovaal.mmc
+start
+wait 1
+reject panicked
+cmd forceload add 960 960 1090 1090
+cmd gamerule minecraft:spawn_mobs false
+await-cmd 40 Successfully filled && fill 1000 99 1000 1050 99 1050 minecraft:stone
+cmd fill 1000 100 1000 1050 112 1050 minecraft:air
+cmd execute positioned 1025.5 100 1025.5 run marcarwarp spawn
+botstart ana
+await 40 \[bot\] joined as ana
+botstart beto
+await 40 \[bot\] joined as beto
+wait 1
+cmd gamemode survival @a
+cmd tp ana 1010.5 100 1010.5
+cmd tp beto 1012.5 100 1010.5
+wait 1
+botselect ana
+# sem evento, e só operador começa um
+bot cmd evento participar
+await 5 Nenhum evento agora
+bot cmd evento
+await 5 ximo: \w+.* \d+h
+bot cmd evento iniciar tesouro 5
+wait 1
+cmd evento encerrar
+await 5 Nenhum evento agora
+cmd evento iniciar dragao 5
+await 5 Tipos: tesouro, caca, corrida
+cmd evento iniciar tesouro 5
+await 5 Tesouro Perdido come.ou.*Dura 5 minutos
+cmd evento iniciar caca 5
+await 5 um evento acontecendo
+cmd execute positioned 1040.5 100 1040.5 run evento esconder
+await 5 O tesouro agora
+bot cmd evento participar
+await 5 Voc. entrou: Tesouro Perdido
+wait 1
+bot cmd evento participar
+await 5 est. participando
+await 5 Quente
+# beto não se inscreveu: em cima do tesouro, nada
+cmd tp beto 1040.5 100 1040.5
+wait 1.5
+cmd tp beto 1012.5 100 1010.5
+wait 0.5
+cmd tp ana 1040.5 100 1045.5
+await 5 PELANDO
+cmd tp ana 1040.5 100 1040.5
+await 5 ana achou o tesouro
+wait 1.5
+cmd evento encerrar
+await 5 Tesouro Perdido: 1. ana, 1 ponto
+await 5 1. lugar e recebeu 60 coroas
+cmd evento encerrar
+await 5 Nenhum evento agora
+wait 1
+bot cmd saldo
+await 5 tem 60 coroas
+# caçada: só conta inscrito, bicho manso não vale e o mais forte vale 3
+cmd evento iniciar caca 5
+await 5 Grande Ca.ada come.ou
+bot cmd evento participar
+await 5 Voc. entrou: Grande Ca
+cmd summon minecraft:zombie 1010.5 100 1016.5 {NoAI:1b,Tags:["z1"]}
+cmd summon minecraft:cow 1012.5 100 1016.5 {NoAI:1b,Tags:["v"]}
+cmd summon minecraft:witch 1014.5 100 1016.5 {NoAI:1b,Tags:["b"]}
+cmd summon minecraft:zombie 1016.5 100 1016.5 {NoAI:1b,Tags:["z2"]}
+wait 0.5
+cmd damage @e[tag=z1,limit=1] 100 minecraft:player_attack by ana
+cmd damage @e[tag=v,limit=1] 100 minecraft:player_attack by ana
+cmd damage @e[tag=b,limit=1] 100 minecraft:player_attack by ana
+cmd damage @e[tag=z2,limit=1] 100 minecraft:player_attack by beto
+wait 2
+cmd evento encerrar
+await 5 Grande Ca.*ada: 1.* ana, 4 pontos
+wait 1
+bot cmd saldo
+await 5 tem 120 coroas
+# acaba sozinho no horário; dois empatados ganham como primeiros
+cmd evento iniciar caca 1
+await 5 Grande Ca.ada come.ou
+bot cmd evento participar
+await 5 Voc. entrou
+botselect beto
+bot cmd evento participar
+await 5 Voc. entrou
+cmd summon minecraft:zombie 1010.5 100 1016.5 {NoAI:1b,Tags:["z3"]}
+cmd summon minecraft:zombie 1016.5 100 1016.5 {NoAI:1b,Tags:["z4"]}
+wait 0.5
+cmd damage @e[tag=z3,limit=1] 100 minecraft:player_attack by ana
+cmd damage @e[tag=z4,limit=1] 100 minecraft:player_attack by beto
+await 66 Fim do evento.*1. \w+, 1 ponto; 1. \w+, 1 ponto
+wait 1
+bot cmd saldo
+await 5 tem 60 coroas
+# o resultado e a agenda ficam salvos
+stop
+start
+botstart ana
+await 40 \[bot\] joined as ana
+wait 1
+bot cmd evento
+await 5 ltimo resultado: Grande Ca
+bot cmd saldo
+await 5 tem 180 coroas
+stop

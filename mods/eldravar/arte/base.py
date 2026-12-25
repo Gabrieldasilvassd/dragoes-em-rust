@@ -55,8 +55,9 @@ MAR = -13
 def nome(t): b = t.encode(); return struct.pack('>H', len(b)) + b
 def letreiro(x, y, z, t, cor='gold'): return f'summon minecraft:text_display ~{x} ~{y} ~{z} ' + snbt({'Tags': ['eld_texto'], 'billboard': 'center', 'text': {'text': t, 'color': cor, 'bold': True}})
 PERTO = 'distance=..260'
-def ilha(arquivo, titulo, meio, raio, inaugurar, chave=''):
-    """Parte o desenho em pedaços de 32x32 e escreve as funções que o erguem. `meio` e `raio` são do círculo da ilha; `inaugurar` recebe o total e devolve os comandos finais."""
+def ilha(arquivo, titulo, meio, raio, inaugurar, chave='', ceu=None):
+    """Parte o desenho em pedaços de 32x32 e escreve as funções que o erguem. `meio` e `raio` são do círculo da ilha; `inaugurar` recebe o total e devolve os comandos finais.
+    `ceu` é a altura do chão de uma ilha voadora: sem mar em volta nem pilar embaixo."""
     A = Path(__file__).resolve().parent; pasta = chave + '/' if chave else ''; suf = '_' + chave if chave else ''
     S = ler_nbt(gzip.decompress((A / f'{arquivo}.schem').read_bytes())); S = S.get('Schematic', S)
     META = json.loads((A / f'{arquivo}.json').read_text(encoding='utf-8')); OX, OY, OZ = META['origem']
@@ -67,6 +68,7 @@ def ilha(arquivo, titulo, meio, raio, inaugurar, chave=''):
         n |= (c & 127) << giro; giro += 7
         if c < 128: blocos.append(n); n = giro = 0
     assert len(blocos) == LX * LY * LZ
+    META['em'] = lambda x, y, z: NOMES[blocos[(x - OX) + (z - OZ) * LX + (y - OY) * LX * LZ]].partition('[')[0].removeprefix('minecraft:')
     solido = {b: any(t in v for t in ('stone', 'planks', 'brick', 'andesite', 'grass_block', 'concrete', 'tuff', 'terracotta')) and 'wall' not in v for b, v in ((b, v.partition('[')[0]) for b, v in NOMES.items())}
     def pedaco(x0, z0):
         pal, lista, prova, x1 = {}, [], None, min(x0 + 32, LX)
@@ -74,10 +76,10 @@ def ilha(arquivo, titulo, meio, raio, inaugurar, chave=''):
             seco = y + OY > MAR
             for z in range(z0, min(z0 + 32, LZ)):
                 i = z * LX + y * LX * LZ; linha = blocos[i + x0:i + x1]
-                if seco and linha.count(AR) == len(linha): continue
+                if (seco or ceu) and linha.count(AR) == len(linha): continue
                 for x, b in enumerate(linha, x0):
                     # Ar só onde o mar entraria; acima dele a área já foi limpa.
-                    if b == AR and (seco or (x + OX - meio[0]) ** 2 + (z + OZ - meio[1]) ** 2 > raio ** 2): continue
+                    if b == AR and (ceu or seco or (x + OX - meio[0]) ** 2 + (z + OZ - meio[1]) ** 2 > raio ** 2): continue
                     if prova is None or solido[b]: prova = (x + OX, y + OY, z + OZ, NOMES[b].partition('[')[0])
                     lista.append(b'\x09\0\x03pos\x03\0\0\0\x03' + struct.pack('>iii', x - x0, y, z - z0) + b'\x03\0\x05state' + struct.pack('>i', pal.setdefault(b, len(pal))) + b'\0')
         if not lista: return None, None
@@ -98,9 +100,9 @@ def ilha(arquivo, titulo, meio, raio, inaugurar, chave=''):
             k, x, z = len(pedacos), x0 + OX, z0 + OZ; pedacos.append(k)
             # O `place template` do servidor só procura no espaço `minecraft`.
             arq = R / f'data/minecraft/structure/eldravar/{pasta}{k}.nbt'; arq.parent.mkdir(parents=True, exist_ok=True); arq.write_bytes(p)
-            limpar = [f'fill ~{x} ~{y} ~{z} ~{x + 31} ~{y + 31} ~{z + 31} minecraft:air' for y in (MAR + 1, MAR + 33, MAR + 65)]
+            limpar = [f'fill ~{x} ~{y} ~{z} ~{x + 31} ~{y + 31} ~{z + 31} minecraft:air' for y in (range(OY, OY + LY, 32) if ceu else (MAR + 1, MAR + 33, MAR + 65))]
             # Pilar até o fundo do mar, para a ilha não ficar suspensa.
-            if max(abs(x + 16 - meio[0]), abs(z + 16 - meio[1])) < raio * .75: limpar.append(f'fill ~{x} ~{OY - 26} ~{z} ~{x + 31} ~{OY - 1} ~{z + 31} minecraft:stone replace minecraft:water')
+            if not ceu and max(abs(x + 16 - meio[0]), abs(z + 16 - meio[1])) < raio * .75: limpar.append(f'fill ~{x} ~{OY - 26} ~{z} ~{x + 31} ~{OY - 1} ~{z + 31} minecraft:stone replace minecraft:water')
             funcao(f'{pasta}reino/{k}', limpar + [f'place template minecraft:eldravar/{pasta}{k} ~{x} ~{OY} ~{z}', f'execute if block ~{prova[0]} ~{prova[1]} ~{prova[2]} {prova[3]} run scoreboard players add {CONTA} 1'])
             # Terreno ainda carregando: tenta de novo em um segundo, sem pular o pedaço.
             carregado = f'positioned ~{x} ~ ~{z} if loaded ~ ~ ~ if loaded ~31 ~ ~ if loaded ~ ~ ~31 if loaded ~31 ~ ~31 positioned ~{-x} ~ ~{-z}'
@@ -114,7 +116,7 @@ def ilha(arquivo, titulo, meio, raio, inaugurar, chave=''):
     funcao('fundar' + suf, [f'forceload add {q}' for q in quadras] + ['execute unless loaded ~ ~ ~ run say Carregando o terreno. Repita o comando em 20 segundos.', f'execute if loaded ~ ~ ~ run function {NS}:{pasta}erguer'])
     funcao(pasta + 'erguer', [f'kill @e[type=minecraft:marker,tag=eld_centro{suf}]', f'scoreboard players set {CONTA} 0']
         # O mar fica em y=62: a altura do reino é fixa, só importa onde a pessoa está.
-        + ['execute align xyz positioned ~0.5 ~ ~0.5 run summon minecraft:marker ~ 75 ~ {Tags:["eld_centro%s"]}' % suf, f'say Erguendo {titulo}. Leva cerca de um minuto.']
+        + ['execute align xyz positioned ~0.5 ~ ~0.5 run summon minecraft:marker ~ %d ~ {Tags:["eld_centro%s"]}' % (ceu or 75, suf), f'say Erguendo {titulo}. Leva cerca de um minuto.']
         + [f'schedule function {NS}:{pasta}tentar/{k} {100 + 6 * k}t' for k in pedacos] + [f'schedule function {NS}:{pasta}conferir {100 + 6 * total}t'])
     funcao(pasta + 'conferir', [f'execute if score {CONTA} matches ..{total - 1} run schedule function {NS}:{pasta}conferir 1s', f'execute if score {CONTA} matches {total}.. {CENTRO[8:]} run function {NS}:{pasta}inaugurar'])
     funcao(pasta + 'inaugurar', inaugurar(META) + [f'forceload remove {q}' for q in quadras])

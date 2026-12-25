@@ -1,4 +1,11 @@
--||Eventos da semana|Desafios com hora marcada e prêmios.
+-||Disputa entre reinos|Norvendal, Solmar e Brasmonte medindo forças.
++|25/12|Lobby gigante|Use /lobby: sem luta e sem fome, com três minigames e portais para todas as ilhas.
++|25/12|Farm e evolução|Cace em /pve, junte material e suba 20 níveis em /evoluir.
++|25/12|Masmorra|Use /dungeon a partir do nível 15: cinco ondas e o Rei sem Dragão.
++|25/12|Duelo e Campo de Batalha|/duelo e /pvp. Quem cai não perde itens.
++|25/12|Roleta da Sorte|Um giro grátis por dia em /roleta; os outros usam coroas ganhas no jogo.
++|25/12|Rastros, asas e auras|São 20 enfeites para liberar em /efeitos.
++|25/12|Eventos da semana|Tesouro, caçada e corrida de dragões com hora marcada. Use /evento.
 +|24/12|Casa do dragão|Use /casadragao no seu terreno. No ninho o ovo choca 5 vezes mais rápido e o dragão come sozinho dos barris.
 +|24/12|Combate aéreo|Montado, aperte R: fogo queima, gelo freia e raio atordoa. Dragões selvagens revidam.
 +|24/12|Jogador com animações|Andar, correr e pular com braços e pernas que dobram.

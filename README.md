@@ -89,6 +89,24 @@ Quem chega recebe 20 coroas e escolhe um reino. A escolha é definitiva, rende m
 | `/historia` | Seguir a história de Eldravar, capítulo por capítulo |
 | `/missao` | Ver e entregar as missões do dia |
 | `/kit` | Pegar os kits |
+| `/evento` | Ver e entrar nos eventos da semana |
+
+## Lobby e ilhas do céu
+
+<p align="center"><img src="docs/lobby.jpg" alt="Ilha do lobby vista de cima, com a fonte do dragão no centro, a roleta, os portais e a vila"></p>
+
+*Desenho feito fora do jogo.*
+
+| Comando | O que tem lá |
+| --- | --- |
+| `/lobby` | Encontro sem luta e sem fome, com três minigames e portais |
+| `/pve` | Bosque, Cripta e Fornalha: monstros mais fortes que largam material |
+| `/evoluir` | 20 níveis pagos com material e coroas, com mais vida e dano |
+| `/dungeon` | Cinco ondas e um chefe, a partir do nível 15 |
+| `/duelo`, `/pvp` | Lutas em que quem cai não perde itens |
+| `/efeitos` | Rastros, auras e asas |
+| `/roleta` | Um giro grátis por dia, com as chances à mostra; só usa coroas do jogo |
+| `/jogo` | Chão que Some, Caça às Luzes e Corrida da Torre |
 
 ## Moeda, peixes e lâminas
 
@@ -158,7 +176,7 @@ Além do Trovaal, há dragões de fogo, gelo e raio em 12 cores.
 
 Copie as pastas de `mods` para a pasta `mods` do código do moddedMC e rode `scripts\pack-mod.ps1 -Crate eldravar` e `-Crate trovaal`. A taverna usa itens do mod `farmersdelight`, que já vem no moddedMC. Para erguer o reino, use `/function eldravar:fundar` no centro, de preferência sobre o mar. **O comando substitui uma área de 293 × 299 blocos.**
 
-O reino foi desenhado em `mods/eldravar/arte/reino.py` com o [minecraft-schematic-lab](https://github.com/SimoneRecchia/minecraft-schematic-lab). O `gerar.py` corta o desenho em pedaços que o servidor consegue colocar. Os outros três saem de `reinos.py` e `ilhas.py`, e são erguidos com `/function eldravar:fundar_norvendal`, `fundar_solmar` e `fundar_brasmonte`, a mais de 600 blocos um do outro.
+O reino foi desenhado em `mods/eldravar/arte/reino.py` com o [minecraft-schematic-lab](https://github.com/SimoneRecchia/minecraft-schematic-lab). O `gerar.py` corta o desenho em pedaços que o servidor consegue colocar. Os outros três saem de `reinos.py` e `ilhas.py`, e são erguidos com `/function eldravar:fundar_norvendal`, `fundar_solmar` e `fundar_brasmonte`, a mais de 600 blocos um do outro. O lobby e as ilhas do céu saem de `zonas.py` e `zonas_dados.py`, e sobem todos com `/function eldravar:erguer_zonas`.
 
 ## Licença
 

@@ -1,0 +1,40 @@
+# As sete ilhas são erguidas de uma vez, uma depois da outra, com os pontos e a proteção.
+mods target/mods/eldravar.mmc target/mods/trovaal.mmc
+start
+wait 1
+reject panicked|Failed to load function
+cmd function eldravar:erguer_zonas
+await 150 Pronto: o Lobby
+await 150 Pronto: a Arena de Duelo
+await 150 Pronto: o Campo de Batalha
+await 150 Pronto: o Bosque Sombrio
+await 150 Pronto: a Cripta Esquecida
+await 150 Pronto: a Fornalha
+await 150 Pronto: a Masmorra
+await 5 sete ilhas
+cmd forceload add 20000 20000
+botstart ana
+await 40 \[bot\] joined as ana
+wait 1
+cmd gamemode survival ana
+bot cmd lobby
+await-cmd 12 Test passed && execute if entity @a[name=ana,x=20000,y=216,z=20088,distance=..4]
+wait 2
+await-cmd 5 Test passed && execute if entity @a[name=ana,x=20000,y=216,z=20088,distance=..4]
+await-cmd 5 Test passed && execute if block 20000 242 19916 minecraft:redstone_lamp
+await-cmd 5 Test passed && execute if block 19945 218 19942 minecraft:redstone_lamp
+await-cmd 5 Test passed && execute if block 20078 227 20000 minecraft:white_concrete
+await-cmd 5 Test passed && execute unless block 20067 216 19945 minecraft:air
+# a pedra da roleta funciona no lugar desenhado
+cmd tp ana 20000.5 216 19940.5
+wait 1
+bot use 20000 216 19938 south
+await 5 roda est. girando
+await 12 Roleta:.*voc
+# portal do bosque
+cmd tp ana 19925.5 216 19992.5
+wait 1
+bot use 19923 216 19992 east
+await 5 Viagem em 3
+await-cmd 12 Test passed && execute if entity @a[name=ana,x=20000,y=216,z=20666,distance=..4]
+stop

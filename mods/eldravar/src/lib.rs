@@ -1,7 +1,9 @@
 //! Eldravar: os itens próprios do servidor. O castelo, os NPCs e a chegada ficam nos dados gerados por `arte/gerar.py`; as regras, em `reino`.
 mod estabulo;
+mod evento;
 mod historia;
 mod reino;
+mod zonas;
 
 use moddedmc_api::{
     Command, InterfaceUnavailable, Mod, Player, RegistrationError, Registry,
@@ -9,7 +11,7 @@ use moddedmc_api::{
 };
 
 /// Também dão o visual das espadas vendidas, que são espadas comuns com `item_model` trocado.
-const ITENS: [(&str, &str, &str); 8] = [
+const ITENS: [(&str, &str, &str); 12] = [
     ("eldravar:coroa", "eldravar:item/coroa", "Coroa"),
     ("eldravar:carpa_real", "eldravar:item/carpa_real", "Carpa Real"),
     ("eldravar:enguia_da_bruma", "eldravar:item/enguia_da_bruma", "Enguia da Bruma"),
@@ -18,6 +20,10 @@ const ITENS: [(&str, &str, &str); 8] = [
     ("eldravar:espada_norvendal", "eldravar:item/espada_norvendal", "Lâmina de Norvendal"),
     ("eldravar:espada_solmar", "eldravar:item/espada_solmar", "Lâmina de Solmar"),
     ("eldravar:espada_brasmonte", "eldravar:item/espada_brasmonte", "Lâmina de Brasmonte"),
+    ("eldravar:casca_ancestral", "eldravar:item/casca_ancestral", "Casca Ancestral"),
+    ("eldravar:osso_maldito", "eldravar:item/osso_maldito", "Osso Maldito"),
+    ("eldravar:brasa_viva", "eldravar:item/brasa_viva", "Brasa Viva"),
+    ("eldravar:coracao_do_dragao", "eldravar:item/coracao_do_dragao", "Coração do Dragão"),
 ];
 
 struct Eldravar;

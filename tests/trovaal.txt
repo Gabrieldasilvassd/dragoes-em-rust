@@ -92,9 +92,7 @@ cmd fill 1010 99 1045 1040 99 1070 minecraft:stone
 bot look 0 80
 wait 0.5
 bot action trovaal:raio pressed
-wait 0.2
-cmd execute if entity @e[type=minecraft:lightning_bolt]
-await 5 Test passed
+await-cmd 3 Test passed && execute if entity @e[type=minecraft:lightning_bolt]
 reject panicked
 reject using a placeholder
 stop

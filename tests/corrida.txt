@@ -1,0 +1,94 @@
+# Corrida dos ceus: volta completa de dragao, tempo no placar, desmontar recomeca.
+mods target/mods/eldravar.mmc target/mods/trovaal.mmc
+start
+wait 1
+reject panicked
+cmd forceload add 928 928 1122 1122
+cmd gamerule minecraft:spawn_mobs false
+await-cmd 40 Successfully filled && fill 1000 99 1000 1050 99 1050 minecraft:stone
+cmd fill 1000 100 1000 1050 112 1050 minecraft:air
+cmd execute positioned 1025.5 100 1025.5 run marcarwarp spawn
+botstart ana
+await 40 \[bot\] joined as ana
+wait 1
+cmd gamemode survival ana
+cmd tp ana 1025.5 100 1023.5
+wait 1
+cmd evento iniciar corrida 10
+await 5 Corrida dos C.us come.ou
+bot cmd evento participar
+await 5 Voc. entrou: Corrida
+await 5 Monte no seu drag
+cmd dragao fogo 1025 100 1025
+await 5 fogo: criado
+cmd item replace entity ana weapon.mainhand with minecraft:cooked_beef 32
+wait 0.6
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1025.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1025.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1025.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1025.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1025.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1025.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1025.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1025.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1025.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1025.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1025.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1025.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1025.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1025.5 main
+cmd trovaal lista
+await 5 domado=true
+cmd item replace entity ana weapon.mainhand with minecraft:saddle
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1025.5 main
+cmd item replace entity ana weapon.mainhand with minecraft:air
+wait 0.2
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1025.5 main
+wait 0.5
+cmd trovaal lista
+await 5 sela=true .*montado=true
+await 5 Anel 1 de 8.*blocos.*suba
+bot input jump
+cmd tp @e[type=minecraft:ravager,limit=1] 1025.5 165 1115.5
+await 5 Anel 2 de 8
+cmd tp @e[type=minecraft:ravager,limit=1] 961.9 177 1089.1
+await 5 Anel 3 de 8
+cmd tp @e[type=minecraft:ravager,limit=1] 935.5 165 1025.5
+await 5 Anel 4 de 8
+cmd tp @e[type=minecraft:ravager,limit=1] 961.9 177 961.9
+await 5 Anel 5 de 8
+cmd tp @e[type=minecraft:ravager,limit=1] 1025.5 165 935.5
+await 5 Anel 6 de 8
+cmd tp @e[type=minecraft:ravager,limit=1] 1089.1 177 961.9
+await 5 Anel 7 de 8
+cmd tp @e[type=minecraft:ravager,limit=1] 1115.5 165 1025.5
+await 5 Anel 8 de 8
+cmd tp @e[type=minecraft:ravager,limit=1] 1089.1 177 1089.1
+await 5 Chegada
+cmd tp @e[type=minecraft:ravager,limit=1] 1025.5 165 1115.5
+await 5 ana.* completou uma volta em \d+m\d\d,\d\ds
+await 5 Anel 2 de 8
+bot input sneak
+wait 0.5
+bot input none
+await 5 desmontou: a volta recome.a
+cmd evento encerrar
+await 5 Corrida dos C.us: 1. ana, \d+m\d\d,\d\ds
+await 5 recebeu 60 coroas
+stop

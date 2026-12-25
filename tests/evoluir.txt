@@ -1,0 +1,206 @@
+# Lutas nas ilhas do céu, em plataformas vazias: evolução, caça, duelo, campo de batalha e masmorra.
+mods target/mods/eldravar.mmc target/mods/trovaal.mmc
+start
+wait 1
+reject panicked
+cmd gamerule minecraft:spawn_mobs false
+cmd difficulty normal
+cmd forceload add 19920 19920 20110 20110
+cmd forceload add 20576 19976 20640 20040
+cmd forceload add 19310 19910 19490 20090
+cmd forceload add 19960 20560 20040 20700
+cmd forceload add 19960 19360 20040 19480
+await-cmd 40 Successfully filled && fill 19940 215 19985 19985 215 20015 minecraft:stone
+await-cmd 40 Successfully filled && fill 19986 215 20075 20014 215 20100 minecraft:stone
+await-cmd 40 Successfully filled && fill 19935 215 19935 19960 215 19960 minecraft:stone
+await-cmd 40 Successfully filled && fill 20580 215 19980 20620 215 20020 minecraft:stone
+await-cmd 40 Successfully filled && fill 19320 215 19920 19400 215 20080 minecraft:stone
+await-cmd 40 Successfully filled && fill 19401 215 19920 19480 215 20080 minecraft:stone
+await-cmd 40 Successfully filled && fill 19970 215 20590 20030 215 20690 minecraft:stone
+await-cmd 40 Successfully filled && fill 19970 215 19370 20030 215 19470 minecraft:stone
+cmd fill 20067 216 19945 20068 216 19946 minecraft:stone
+cmd fill 20043 226 19944 20044 226 19945 minecraft:stone
+cmd fill 20067 236 19946 20068 236 19947 minecraft:stone
+cmd fill 20043 246 19943 20044 246 19944 minecraft:stone
+cmd fill 19943 216 19942 19947 220 19942 minecraft:redstone_lamp
+await-cmd 40 Successfully filled && fill 1000 99 1000 1050 99 1050 minecraft:stone
+cmd execute positioned 1025.5 100 1025.5 run marcarwarp spawn
+cmd forceload add 1000 1000 1050 1050
+botstart ana
+await 40 \[bot\] joined as ana
+botstart beto
+await 40 \[bot\] joined as beto
+wait 1
+cmd gamemode survival @a
+cmd tp ana 1010.5 100 1010.5
+cmd tp beto 1012.5 100 1010.5
+botselect ana
+cmd give ana eldravar:coroa 2000
+wait 1
+bot cmd depositar 2000
+wait 0.5
+# evolução: sem material não sobe; com material chega ao nível 15 e abre as áreas
+bot cmd pve cripta
+await 5 pede o n.vel 5
+bot cmd evoluir subir
+await 5 Faltam \d+ de Casca Ancestral
+cmd give ana eldravar:casca_ancestral 100
+cmd give ana eldravar:osso_maldito 140
+cmd give ana eldravar:brasa_viva 180
+wait 0.5
+bot cmd evoluir subir
+await 5 evoluiu para o n.vel 1:
+wait 1.1
+bot cmd evoluir subir
+await 5 evoluiu para o n.vel 2:
+wait 1.1
+bot cmd evoluir subir
+await 5 evoluiu para o n.vel 3:
+wait 1.1
+bot cmd evoluir subir
+await 5 evoluiu para o n.vel 4:
+wait 1.1
+bot cmd evoluir subir
+await 5 evoluiu para o n.vel 5:
+wait 1.1
+bot cmd evoluir subir
+await 5 evoluiu para o n.vel 6:
+wait 1.1
+bot cmd evoluir subir
+await 5 evoluiu para o n.vel 7:
+wait 1.1
+bot cmd evoluir subir
+await 5 evoluiu para o n.vel 8:
+wait 1.1
+bot cmd evoluir subir
+await 5 evoluiu para o n.vel 9:
+wait 1.1
+bot cmd evoluir subir
+await 5 evoluiu para o n.vel 10:
+wait 1.1
+bot cmd evoluir subir
+await 5 evoluiu para o n.vel 11:
+wait 1.1
+bot cmd evoluir subir
+await 5 evoluiu para o n.vel 12:
+wait 1.1
+bot cmd evoluir subir
+await 5 evoluiu para o n.vel 13:
+wait 1.1
+bot cmd evoluir subir
+await 5 evoluiu para o n.vel 14:
+wait 1.1
+bot cmd evoluir subir
+await 5 evoluiu para o n.vel 15:
+wait 1.1
+await-cmd 5 is 35 && attribute ana minecraft:max_health get
+bot cmd evoluir subir
+await 5 Faltam 1 de Cora
+# caça: nasce monstro com nome e o material cai
+bot cmd pve bosque
+await-cmd 8 Test passed && execute if entity @a[name=ana,x=20000,y=216,z=20666,distance=..4]
+cmd tp ana 20000.5 216 20630.5
+await-cmd 25 Tecel|Renegado && data get entity @e[type=!minecraft:player,x=20000,y=216,z=20630,distance=..60,limit=1,type=!minecraft:item] CustomName
+cmd summon minecraft:zombie 19990.5 216 20620.5 {NoAI:1b,Tags:["alvo0"]}
+cmd summon minecraft:zombie 19991.5 216 20620.5 {NoAI:1b,Tags:["alvo1"]}
+cmd summon minecraft:zombie 19992.5 216 20620.5 {NoAI:1b,Tags:["alvo2"]}
+cmd summon minecraft:zombie 19993.5 216 20620.5 {NoAI:1b,Tags:["alvo3"]}
+cmd summon minecraft:zombie 19994.5 216 20620.5 {NoAI:1b,Tags:["alvo4"]}
+cmd summon minecraft:zombie 19995.5 216 20620.5 {NoAI:1b,Tags:["alvo5"]}
+cmd summon minecraft:zombie 19996.5 216 20620.5 {NoAI:1b,Tags:["alvo6"]}
+cmd summon minecraft:zombie 19997.5 216 20620.5 {NoAI:1b,Tags:["alvo7"]}
+cmd summon minecraft:zombie 19998.5 216 20620.5 {NoAI:1b,Tags:["alvo8"]}
+cmd summon minecraft:zombie 19999.5 216 20620.5 {NoAI:1b,Tags:["alvo9"]}
+cmd summon minecraft:zombie 20000.5 216 20620.5 {NoAI:1b,Tags:["alvo10"]}
+cmd summon minecraft:zombie 20001.5 216 20620.5 {NoAI:1b,Tags:["alvo11"]}
+cmd damage @e[tag=alvo0,limit=1] 100 minecraft:player_attack by ana
+cmd damage @e[tag=alvo1,limit=1] 100 minecraft:player_attack by ana
+cmd damage @e[tag=alvo2,limit=1] 100 minecraft:player_attack by ana
+cmd damage @e[tag=alvo3,limit=1] 100 minecraft:player_attack by ana
+cmd damage @e[tag=alvo4,limit=1] 100 minecraft:player_attack by ana
+cmd damage @e[tag=alvo5,limit=1] 100 minecraft:player_attack by ana
+cmd damage @e[tag=alvo6,limit=1] 100 minecraft:player_attack by ana
+cmd damage @e[tag=alvo7,limit=1] 100 minecraft:player_attack by ana
+cmd damage @e[tag=alvo8,limit=1] 100 minecraft:player_attack by ana
+cmd damage @e[tag=alvo9,limit=1] 100 minecraft:player_attack by ana
+cmd damage @e[tag=alvo10,limit=1] 100 minecraft:player_attack by ana
+cmd damage @e[tag=alvo11,limit=1] 100 minecraft:player_attack by ana
+await-cmd 5 casca_ancestral && execute as @e[type=minecraft:item,x=20000,y=216,z=20620,distance=..30] run data get entity @s Item
+# duelo: ninguém morre
+bot cmd lobby
+await-cmd 8 Test passed && execute if entity @a[name=ana,x=20000,y=216,z=20088,distance=..4]
+botselect beto
+bot cmd duelo ana
+await 5 beto desafiou voc
+botselect ana
+bot cmd duelo aceitar
+await 5 Duelo aceito
+await-cmd 5 Test passed && execute if entity @a[name=beto,x=20587,y=216,z=20000,distance=..4]
+cmd damage beto 100 minecraft:player_attack by ana
+await 9 Lutem
+cmd damage beto 100 minecraft:player_attack by ana
+await 5 ana venceu beto em um duelo
+await-cmd 5 20f && data get entity beto Health
+# campo de batalha: quem cai volta ao lobby
+wait 1
+bot cmd pvp
+await 5 Viagem em 3
+botselect beto
+bot cmd pvp
+await-cmd 8 Test passed && execute if entity @a[name=beto,x=19400,y=216,z=20000,distance=..85]
+wait 1
+cmd damage beto 100 minecraft:player_attack by ana
+await 5 ana derrubou beto
+await-cmd 5 Test passed && execute if entity @a[name=beto,x=20000,y=216,z=20088,distance=..5]
+# masmorra: seis ondas e prêmio
+botselect ana
+bot cmd dungeon comecar
+await 5 at. a masmorra
+bot cmd dungeon
+await-cmd 8 Test passed && execute if entity @a[name=ana,x=20000,y=216,z=19462,distance=..5]
+cmd effect give ana minecraft:resistance 600 4 true
+bot cmd dungeon comecar
+await 5 primeira onda
+await 12 Onda 1 de 6
+wait 0.5
+cmd kill @e[type=!minecraft:player,x=20000,y=216,z=19400,distance=..75]
+wait 1.3
+cmd kill @e[type=!minecraft:player,x=20000,y=216,z=19400,distance=..75]
+await 12 Onda 2 de 6
+wait 0.5
+cmd kill @e[type=!minecraft:player,x=20000,y=216,z=19400,distance=..75]
+wait 1.3
+cmd kill @e[type=!minecraft:player,x=20000,y=216,z=19400,distance=..75]
+await 12 Onda 3 de 6
+wait 0.5
+cmd kill @e[type=!minecraft:player,x=20000,y=216,z=19400,distance=..75]
+wait 1.3
+cmd kill @e[type=!minecraft:player,x=20000,y=216,z=19400,distance=..75]
+await 12 Onda 4 de 6
+wait 0.5
+cmd kill @e[type=!minecraft:player,x=20000,y=216,z=19400,distance=..75]
+wait 1.3
+cmd kill @e[type=!minecraft:player,x=20000,y=216,z=19400,distance=..75]
+await 12 Onda 5 de 6
+wait 0.5
+cmd kill @e[type=!minecraft:player,x=20000,y=216,z=19400,distance=..75]
+wait 1.3
+cmd kill @e[type=!minecraft:player,x=20000,y=216,z=19400,distance=..75]
+await 12 Vharok
+await-cmd 5 450f && data get entity @e[type=minecraft:wither_skeleton,x=20000,y=216,z=19400,distance=..75,limit=1,sort=furthest,nbt={Health:450.0f}] Health
+cmd kill @e[type=!minecraft:player,x=20000,y=216,z=19400,distance=..75]
+wait 1.3
+cmd kill @e[type=!minecraft:player,x=20000,y=216,z=19400,distance=..75]
+await 14 Masmorra foi vencida por 1
+await-cmd 5 eldravar:coracao_do_dragao && data get entity ana Inventory
+bot cmd dungeon comecar
+await 5 masmorra descansa
+# fica salvo
+stop
+start
+botstart ana
+await 40 \[bot\] joined as ana
+await-cmd 10 is 35 && attribute ana minecraft:max_health get
+bot cmd evoluir
+await 5 n.vel 15 de 20
+stop

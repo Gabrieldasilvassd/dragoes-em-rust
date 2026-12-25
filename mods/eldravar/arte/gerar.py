@@ -26,6 +26,16 @@ LAMINA = {'a': (52, 60, 78), 'h': (58, 36, 22), 'i': (112, 74, 42)}
 for n, b, c, f, g in (('norvendal', (150, 190, 232), (226, 242, 255), (96, 150, 230), (30, 62, 132)), ('solmar', (226, 206, 150), (255, 246, 210), (255, 208, 84), (150, 98, 20)), ('brasmonte', (206, 146, 138), (255, 220, 208), (238, 86, 58), (112, 22, 22))):
     icone('espada_' + n, ESPADA, LAMINA | {'b': b, 'c': c, 'f': f, 'g': g})
 
+# materiais da evolução
+CASCA = ['................', '.....aaaa.......', '....abbbba......', '...abccbbba.....', '..abcbbbcbba....', '..abbbabbcbba...', '.abcbbabbbcba...', '.abbbcabbabbba..', '..abbbbacabcba..', '..abcbbbabbbba..', '...abbcbabbcba..', '....abbbbacba...', '.....abcbbba....', '......aabba.....', '........aa......', '................']
+OSSO = ['................', '..........aa....', '.........abba...', '.........abcba..', '..........bccba.', '.........abcbba.', '........abcbaa..', '.......abcba....', '......abcba.....', '.....abdba......', '..aaabcba.......', '.abbbcba........', '.abccba.........', '..abcba.........', '...abba.........', '....aa..........']
+BRASA = ['................', '.......a........', '......aba.......', '......abba......', '.....abcba......', '....abccba.a....', '...abccdcbaba...', '...abcddcbbba...', '..abccddccbba...', '..abcdddddcba...', '..abcddeddcba...', '..abbcdeedcba...', '...abccddcba....', '....abbccba.....', '.....aaaaa......', '................']
+CORACAO = ['................', '................', '...aaa...aaa....', '..abbba.abbba...', '.abccbbabbbbba..', '.abcdbbbbbbbba..', '.abcbbbbdbbbba..', '.abbbbbdedbbba..', '..abbbbbdbbba...', '...abbbbbbba....', '....abbbbba.....', '.....abbba......', '......aba.......', '.......a........', '................', '................']
+icone('casca_ancestral', CASCA, dict(zip('abc', ((44, 28, 18), (104, 72, 44), (126, 160, 74)))))
+icone('osso_maldito', OSSO, dict(zip('abcd', ((58, 40, 78), (190, 182, 200), (236, 230, 240), (150, 80, 210)))))
+icone('brasa_viva', BRASA, dict(zip('abcde', ((92, 18, 12), (206, 62, 16), (246, 132, 28), (255, 204, 74), (255, 246, 200)))))
+icone('coracao_do_dragao', CORACAO, dict(zip('abcde', ((52, 8, 20), (168, 22, 40), (226, 76, 80), (255, 190, 80), (255, 244, 190)))))
+
 funcao('npcs', [f'kill @e[type=minecraft:villager,tag=eld_npc,{PERTO}]'] + [npc(*n) for n in NPCS])
 
 # --- o reino: arte/reino.py desenha; aqui o desenho vira pedaços de 32x32 que o servidor coloca aos poucos

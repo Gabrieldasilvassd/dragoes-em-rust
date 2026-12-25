@@ -15,12 +15,14 @@ use moddedmc_api::{
     commands::{self, Argument, Branch, Commands, Node},
     containers::{self, Containers, NO_FACE},
     content::{self, BlockUpdate, Content, ContentEvent, UPDATE_CLIENTS, UPDATE_KNOWN_SHAPE, World, WorldExtension},
+    effects::{self, Effects},
     entities::{self, DimensionTravel, Entities, Entity},
     interaction::{
         self, ExplosionBlocks, Interaction, InteractionExtension, PlayerBlockAction, PlayerBlockPermission,
         PreUseRay, UseMob, UseResult,
     },
     lifecycle::{self, Lifecycle},
+    living_death,
     mobs::{self, Mobs},
     player_damage::{self, DamageSource},
     player_transactions::{self, ArchiveEdit, ArchiveTransfers, DurableOverflowGive, SlotEdit},
@@ -29,7 +31,12 @@ use moddedmc_api::{
 };
 use serde::{Deserialize, Serialize};
 
-use crate::historia::{CAPITULOS, Passo};
+use crate::{
+    evento::{self, Evento},
+    historia::{CAPITULOS, Passo},
+};
+
+mod aventura;
 
 type Id = String;
 type Res = Result<String, String>;
@@ -118,7 +125,7 @@ fn missoes_de(dia: u64) -> [usize; 3] {
     [i % n, (i + 4) % n, (i + 9) % n]
 }
 fn nome_item(id: &str) -> String {
-    id.split(':').next_back().unwrap_or(id).replace('_', " ")
+    crate::ITENS.iter().find(|i| i.0 == id).map_or_else(|| id.split(':').next_back().unwrap_or(id).replace('_', " "), |i| i.2.into())
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -144,6 +151,18 @@ struct Conta {
     marcos: BTreeSet<String>,
     /// Capítulos concluídos.
     capitulo: usize,
+    /// Nível de evolução, pago com material das áreas de caça.
+    evolucao: usize,
+    /// Rastros, auras e asas liberados e os que estão em uso, um de cada tipo.
+    enfeites: BTreeSet<String>,
+    uso: [String; 3],
+    /// Dia do último giro grátis da roleta.
+    giro: u64,
+    recordes: BTreeMap<String, u64>,
+    duelos: u64,
+    abates: u64,
+    /// Já recebeu o livro do operador.
+    guia: bool,
 }
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -194,6 +213,7 @@ struct Dados {
     pontos: BTreeMap<String, String>,
     mercado: Vec<Oferta>,
     proxima: u64,
+    evento: Evento,
     /// Sobe a cada gravação: o servidor recusa uma troca cujos bytes não mudaram.
     passo: u64,
 }
@@ -261,6 +281,7 @@ impl Dados {
 struct Api {
     content: Content,
     entities: Entities,
+    efeitos: Effects,
     travel: DimensionTravel,
     mobs: Mobs,
     interaction: Interaction,
@@ -397,9 +418,11 @@ pub fn start() -> Result<(), InterfaceUnavailable> {
     content.require_extension(WorldExtension::DescribeState)?;
     let commands = commands::require()?;
     commands.require_tree()?;
+    aventura::start()?;
     let _ = API.set(Api {
         content,
         entities: entities::require()?,
+        efeitos: effects::require()?,
         travel: entities::require_dimension_travel()?,
         mobs: mobs::require()?,
         interaction,
@@ -415,7 +438,7 @@ pub fn start() -> Result<(), InterfaceUnavailable> {
 }
 
 /// Raiz, descrição e formas de uso. `<x>` é texto, `#x` é número, `!` no início pede operador.
-const COMANDOS: [(&str, &str, &[&str]); 22] = [
+const COMANDOS: [(&str, &str, &[&str]); 32] = [
     ("menu", "Abre o menu de Eldravar", &[""]),
     ("saldo", "Mostra suas coroas guardadas", &[""]),
     ("ricos", "As maiores fortunas", &[""]),
@@ -426,6 +449,15 @@ const COMANDOS: [(&str, &str, &[&str]); 22] = [
     ("casas", "Lista suas casas", &[""]),
     ("marcarcasa", "Marca uma casa onde você está", &["", "<nome>"]),
     ("apagarcasa", "Apaga uma casa", &["<nome>"]),
+    ("lobby", "Viaja para o lobby, sem luta e sem fome", &[""]),
+    ("pve", "Áreas de caça, com material para evoluir", &["", "bosque", "cripta", "fornalha"]),
+    ("pvp", "Viaja para o Campo de Batalha", &[""]),
+    ("duelo", "Desafia alguém na arena", &["", "aceitar", "assistir", "<jogador>"]),
+    ("dungeon", "Viaja para a Masmorra e começa as ondas", &["", "comecar"]),
+    ("evoluir", "Sobe de nível com material e coroas", &["", "subir"]),
+    ("efeitos", "Rastros, asas e auras", &["", "rastro", "aura", "asas", "usar <nome>", "comprar <nome>", "tirar"]),
+    ("roleta", "Roleta da Sorte, paga com coroas do jogo", &["", "girar"]),
+    ("jogo", "Jogos do lobby e recordes", &["", "chao", "luzes", "torre", "sair"]),
     ("spawn", "Viaja para Pedralva", &[""]),
     ("warp", "Viaja para um lugar público", &["", "<nome>"]),
     ("marcarwarp", "Cria um lugar público", &["!<nome>"]),
@@ -435,6 +467,7 @@ const COMANDOS: [(&str, &str, &[&str]); 22] = [
     ("terreno", "Proteção de terreno", &["", "comprar", "liberar", "confiar <jogador>", "cla", "!proteger #raio", "!arena #raio"]),
     ("casadragao", "Constrói uma casa de dragão no seu terreno", &["", "construir"]),
     ("missao", "Missões do dia", &["", "entregar #numero"]),
+    ("evento", "Eventos da semana, com hora marcada e prêmios", &["", "participar", "sair", "!iniciar <tipo> #minutos", "!encerrar", "!esconder"]),
     ("historia", "A Coroa Partida, a história de Eldravar", &["", "concluir", "diario", "ler #numero"]),
     ("ponto", "Marca um bloco clicável do reino", &["!<acao>"]),
     ("mercado", "Mercado dos jogadores", &["", "vender #preco", "comprar #numero", "retirar #numero"]),
@@ -464,11 +497,13 @@ pub fn register(reg: &mut Registry<'_>) -> Result<(), RegistrationError> {
         api.commands.add_tree(reg, raiz, descricao, 0, formas.contains(&"").then_some(tag), &nos)?;
     }
     api.commands.add_tree(reg, "registro", "Últimas mudanças de blocos por perto", 2, Some(REGISTRO_TAG), &[])?;
+    api.commands.add_tree(reg, "guia", "Entrega o Guia do Operador", 2, Some(GUIA_TAG), &[])?;
     api.interaction.on_global_block_permission(reg, bloco)?;
     api.interaction.on_pre_use_ray(reg, usar)?;
     api.interaction.on_pre_use_living(reg, conversar)?;
     api.interaction.on_explosion_blocks(reg, explosao)?;
     player_damage::require().map_err(|_| RegistrationError::InvalidDefinition)?.on_pre_damage_with_source(reg, poupar)?;
+    living_death::require().map_err(|_| RegistrationError::InvalidDefinition)?.subscribe(reg, abate)?;
     api.vida.on_player_join(reg, |world, player, uuid| {
         let id = hex(uuid);
         if let Err(e) = conhecer(world, player, &id) {
@@ -477,10 +512,14 @@ pub fn register(reg: &mut Registry<'_>) -> Result<(), RegistrationError> {
         if ver(world, |d| d.contas.get(&id).is_none_or(|c| c.capitulo == 0)) == Ok(true) {
             player.send_message("§6Eldravar é livre: explore, voe e construa como quiser. Se quiser saber por que os dragões se calaram, use /historia. Para ir à capital, /spawn.");
         }
+        if let Ok(Some(nome)) = ver(world, |d| (d.evento.fim > agora()).then(|| d.evento.tipo().nome)) {
+            player.send_message(&format!("§6{nome} está acontecendo agora! Use /evento para participar."));
+        }
     })?;
     api.content.on_tick(reg, tique)
 }
 const REGISTRO_TAG: u64 = 1000;
+const GUIA_TAG: u64 = 1001;
 
 struct Quem<'a> {
     player: Player<'a>,
@@ -492,7 +531,7 @@ struct Quem<'a> {
 pub fn command(tag: u64, cmd: &Command<'_>) -> i32 {
     let Some(api) = API.get() else { return 0 };
     let Some(world) = api.content.command_world(cmd) else { return 0 };
-    let raiz = usize::try_from(tag).ok().and_then(|t| COMANDOS.get(t)).map_or("registro", |c| c.0);
+    let raiz = usize::try_from(tag).ok().and_then(|t| COMANDOS.get(t)).map_or(if tag == GUIA_TAG { "guia" } else { "registro" }, |c| c.0);
     let palavras: Vec<&str> = cmd.input.trim_start_matches('/').split_whitespace().collect();
     // Dentro de `execute`, a linha inteira chega aqui: o comando começa depois do último `run`.
     let inicio = if palavras.first() == Some(&raiz) { 0 } else { palavras.windows(2).rposition(|p| p[0] == "run" && p[1] == raiz).map_or(0, |i| i + 1) };
@@ -636,7 +675,7 @@ fn executar(world: World<'_>, quem: Option<&Quem<'_>>, origem: Option<([f64; 3],
     let local = Local { dim: dim.into(), pos, olhar };
 
     match (raiz, sub) {
-        ("vip", "dar") | ("terreno", "proteger" | "arena") | ("marcarwarp" | "registro" | "ponto", _) if !operador => return Err("Só operadores podem usar isto.".into()),
+        ("vip", "dar") | ("terreno", "proteger" | "arena") | ("evento", "iniciar" | "encerrar" | "esconder") | ("marcarwarp" | "registro" | "ponto", _) if !operador => return Err("Só operadores podem usar isto.".into()),
         ("vip", "dar") => {
             let (nome, rank, dias) = (palavra(args, 2)?, palavra(args, 3)?, numero(args, 4)?.min(3650));
             let nivel = RANKS.iter().position(|r| r.nome == rank).ok_or("Ranks: aldeao, escudeiro, cavaleiro, lorde.")?;
@@ -645,6 +684,22 @@ fn executar(world: World<'_>, quem: Option<&Quem<'_>>, origem: Option<([f64; 3],
                 let c = d.conta(&id);
                 (c.vip, c.vip_ate) = (nivel, agora() + dias * DIA);
                 Ok(format!("{} agora é {rank} por {dias} dias.", c.nome))
+            });
+        }
+        ("evento", "iniciar") => {
+            let nome = palavra(args, 2)?;
+            let tipo = evento::TIPOS.iter().position(|t| t.chave == nome).ok_or("Tipos: tesouro, caca, corrida.")?;
+            comecar_evento(world, tipo, agora() + numero(args, 3)?.min(1440) * 60, None)?;
+            return Ok("Evento iniciado.".into());
+        }
+        ("evento", "encerrar") => return encerrar_evento(world),
+        ("evento", "esconder") => {
+            return mudar(world, |d| {
+                if d.evento.fim == 0 || d.evento.tipo != evento::TESOURO {
+                    return Err("Comece antes um evento de tesouro.".into());
+                }
+                d.evento.tesouro = [bx, bz];
+                Ok("O tesouro agora está aqui.".into())
             });
         }
         ("terreno", "proteger" | "arena") => {
@@ -694,7 +749,7 @@ fn executar(world: World<'_>, quem: Option<&Quem<'_>>, origem: Option<([f64; 3],
     match (raiz, sub) {
         ("menu", _) => {
             let (coroas, rank, cla) = ver(world, |d| (d.contas.get(eu).map_or(0, |c| c.coroas), RANKS[d.nivel(eu)].nome, d.cla_de(eu).unwrap_or("nenhum").to_string()))?;
-            mostrar(q, "Eldravar", format!("Saldo: {coroas} coroas\nRank: {rank}\nClã: {cla}"), &[("Ir para Pedralva", "spawn"), ("Minha casa", "casa"), ("Marcar casa aqui", "marcarcasa"), ("Lugares públicos", "warp"), ("A história", "historia"), ("Missões do dia", "missao"), ("Meu clã", "cla"), ("Mercado", "mercado"), ("Kits", "kit"), ("Meu clã", "cla"), ("Este terreno", "terreno"), ("Casa do dragão", "casadragao"), ("Guardar moedas", "depositar"), ("Mais ricos", "ricos")].map(|(a, b)| (a.into(), b.into())))
+            mostrar(q, "Eldravar", format!("Saldo: {coroas} coroas\nRank: {rank}\nClã: {cla}"), &[("Ir para o lobby", "lobby"), ("Ir para Pedralva", "spawn"), ("Minha casa", "casa"), ("Marcar casa aqui", "marcarcasa"), ("Lugares públicos", "warp"), ("A história", "historia"), ("Missões do dia", "missao"), ("Eventos da semana", "evento"), ("Mercado", "mercado"), ("Kits", "kit"), ("Meu clã", "cla"), ("Este terreno", "terreno"), ("Casa do dragão", "casadragao"), ("Guardar moedas", "depositar"), ("Mais ricos", "ricos")].map(|(a, b)| (a.into(), b.into())))
         }
         ("saldo", _) => ver(world, |d| format!("Você tem {} coroas guardadas.", d.contas.get(eu).map_or(0, |c| c.coroas))),
         ("ricos", _) => ver(world, |d| {
@@ -808,6 +863,25 @@ fn executar(world: World<'_>, quem: Option<&Quem<'_>>, origem: Option<([f64; 3],
         }
         ("casadragao", "construir") => construir_estabulo(world, q, dim, pos, olhar[0]),
         ("casadragao", _) => mostrar(q, "Casa do dragão", format!("Um estábulo de 11 por 11 com ninho, cocho e água. No ninho, ovos chocam 5 vezes mais rápido e o dragão descansa e come sozinho.\n\nFique no seu terreno, de frente para um lugar plano e livre. Custa {PRECO_ESTABULO} coroas."), &[("Construir à minha frente".into(), "casadragao/construir".into())]),
+        ("evento", "participar") => {
+            mudar(world, |d| {
+                if d.evento.fim <= agora() {
+                    return Err("Nenhum evento agora. Veja a agenda em /evento.".into());
+                }
+                if !d.evento.inscritos.insert(eu.into()) {
+                    return Err("Você já está participando.".into());
+                }
+                Ok(format!("§6Você entrou: {}.§r {}", d.evento.tipo().nome, d.evento.tipo().regra))
+            })
+        }
+        ("evento", "sair") => {
+            tranca(&VOLTAS).remove(eu);
+            mudar(world, |d| if d.evento.inscritos.remove(eu) { Ok("Você saiu do evento. O que já marcou continua valendo.".into()) } else { Err("Você não está em um evento.".into()) })
+        }
+        ("evento", _) => {
+            let (corpo, botoes) = ver(world, |d| painel_evento(d, eu))?;
+            mostrar(q, "Eventos da semana", corpo, &botoes)
+        }
         ("missao", "entregar") => {
             let n = usize::try_from(numero(args, 2)?).unwrap_or(0) - 1;
             let hoje = agora() / DIA;
@@ -903,6 +977,8 @@ fn executar(world: World<'_>, quem: Option<&Quem<'_>>, origem: Option<([f64; 3],
             esperar(world, eu, &format!("tesouro-{lugar}"), DIA, premio, "Você já pegou sua parte daqui")?;
             Ok(format!("Você achou {premio} coroas! Elas foram para o seu saldo. Volte amanhã."))
         }
+        ("lobby" | "ir" | "pve" | "pvp" | "duelo" | "dungeon" | "evoluir" | "efeitos" | "roleta" | "jogo", _) => aventura::comando(world, q, pos, raiz, sub, args),
+        ("guia", _) => aventura::guia(world, q),
         ("historia", _) => historia(world, q, pos[1], sub, args),
         ("cla", _) => cla(world, q, sub, args),
         ("terreno", _) => terreno(world, q, sub, args, &aqui),
@@ -1209,8 +1285,279 @@ fn viajar(q: &Quem<'_>, de: [f64; 3], para: Local) -> Res {
     Ok("Viagem em 3 segundos. Não se mova.".into())
 }
 
+/// Voltas em andamento na corrida: próximo anel e quando a volta começou.
+static VOLTAS: Mutex<BTreeMap<Id, (usize, u64)>> = Mutex::new(BTreeMap::new());
+/// Monstros derrotados que ainda não entraram no placar. Mortes podem acontecer em paralelo.
+static ABATES: Mutex<Vec<(Id, u64)>> = Mutex::new(Vec::new());
+static CACANDO: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static AVISADO: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+const SUPERFICIE: &str = "minecraft:overworld";
+
+/// ponytail: fazenda de monstros também pontua; limitar por lugar se alguém abusar.
+fn abate(m: living_death::Death<'_>) -> Vec<Vec<u8>> {
+    if CACANDO.load(std::sync::atomic::Ordering::Relaxed)
+        && let (Some(api), Some(autor)) = (API.get(), m.causing.filter(|a| a.type_id().trim_start_matches("minecraft:") == "player"))
+        && api.mobs.kind(m.victim).is_none()
+        && let (Some(id), n @ 1..) = (api.mobs.uuid(autor), evento::valor(m.victim.type_id()))
+    {
+        tranca(&ABATES).push((hex(id), n));
+    }
+    aventura::espolio(&m)
+}
+
+/// ponytail: só quem está na superfície lê; os outros veem ao entrar ou em /evento.
+fn anunciar(world: World<'_>, texto: &str) {
+    let Some(api) = API.get() else { return };
+    for n in api.entities.players(world) {
+        api.entities.with_entity(world, n, |e| {
+            api.mobs.message(e, texto, false);
+            if let Some(v) = e.view() {
+                api.efeitos.play_sound(world, v.position, "minecraft:block.bell.use", moddedmc_api::abi::SOUND_NEUTRAL, 0.6, 1.0);
+            }
+        });
+    }
+}
+
+/// Um lugar entre 60 e 220 blocos da capital, fora de terreno com dono ou do reino.
+fn esconder(d: &Dados) -> Result<[i32; 2], String> {
+    use std::hash::{BuildHasher, Hasher};
+    let centro = d.warps.get("spawn").ok_or("A capital ainda não foi marcada.")?.pos;
+    for _ in 0..64 {
+        let n = std::hash::RandomState::new().build_hasher().finish();
+        #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
+        let [x, z] = {
+            let (a, r) = ((n % 3600) as f64 / 1800.0 * std::f64::consts::PI, 60.0 + (n >> 32) as f64 % 160.0);
+            [(centro[0] + r * a.cos()) as i32, (centro[2] + r * a.sin()) as i32]
+        };
+        if !d.terrenos.contains_key(&chunk(SUPERFICIE, x, z)) {
+            return Ok([x, z]);
+        }
+    }
+    Err("Não há lugar livre para o tesouro.".into())
+}
+
+fn comecar_evento(world: World<'_>, tipo: usize, fim: u64, agenda: Option<u64>) -> Result<(), String> {
+    let nome = mudar(world, |d| {
+        if d.evento.fim != 0 {
+            return Err("Já há um evento acontecendo.".into());
+        }
+        if !d.warps.contains_key("spawn") {
+            return Err("A capital ainda não foi marcada.".into());
+        }
+        let tesouro = if tipo == evento::TESOURO { esconder(d)? } else { [0; 2] };
+        d.evento = Evento { tipo, fim, agenda: agenda.unwrap_or(d.evento.agenda), tesouro, ultimo: std::mem::take(&mut d.evento.ultimo), ..Evento::default() };
+        Ok(d.evento.tipo().nome)
+    })?;
+    tranca(&VOLTAS).clear();
+    tranca(&ABATES).clear();
+    anunciar(world, &format!("§6§l{nome} começou!§r Dura {} minutos. Use /evento para participar.", fim.saturating_sub(agora()).div_ceil(60)));
+    Ok(())
+}
+
+/// Paga os prêmios e fecha o evento na mesma gravação: ninguém recebe duas vezes.
+fn encerrar_evento(world: World<'_>) -> Res {
+    somar_abates(world)?;
+    let (texto, premiados) = mudar(world, |d| {
+        if d.evento.fim == 0 {
+            return Err("Nenhum evento agora.".into());
+        }
+        let ev = std::mem::take(&mut d.evento);
+        let mut premiados = Vec::new();
+        let mut linhas = Vec::new();
+        for (lugar, id, valor) in ev.placar() {
+            let (coroas, pontos) = evento::premio(lugar);
+            // Saldo no limite não pode impedir o prêmio dos outros.
+            let pago = d.creditar(id, coroas).is_ok();
+            let cla = d.pontuar(id, pontos, agora() / (7 * DIA));
+            if lugar < 3 {
+                linhas.push(format!("{}º {}, {}", lugar + 1, d.nome(id), ev.marca(valor)));
+            }
+            premiados.push((id.to_string(), format!("§6Você ficou em {}º lugar e recebeu {} coroas.§r{cla}", lugar + 1, if pago { coroas } else { 0 })));
+        }
+        let texto = format!("{}: {}", ev.tipo().nome, if linhas.is_empty() { "ninguém pontuou".into() } else { linhas.join("; ") });
+        d.evento = Evento { agenda: ev.agenda, ultimo: texto.clone(), ..Evento::default() };
+        Ok((texto, premiados))
+    })?;
+    CACANDO.store(false, std::sync::atomic::Ordering::Relaxed);
+    tranca(&VOLTAS).clear();
+    anunciar(world, &format!("§6Fim do evento!§r {texto}."));
+    for (id, t) in premiados {
+        avisar(world, &id, &t);
+    }
+    Ok(texto)
+}
+
+fn somar_abates(world: World<'_>) -> Result<(), String> {
+    let novos = std::mem::take(&mut *tranca(&ABATES));
+    if novos.is_empty() {
+        return Ok(());
+    }
+    mudar(world, |d| {
+        for (id, n) in &novos {
+            if d.evento.tipo == evento::CACA && d.evento.fim != 0 && d.evento.inscritos.contains(id) {
+                d.evento.anotar(id, *n);
+            }
+        }
+        Ok(())
+    })
+}
+
+fn painel_evento(d: &Dados, eu: &str) -> (String, Vec<(String, String)>) {
+    let (ev, t) = (&d.evento, agora());
+    let mut v = Vec::new();
+    let mut corpo = if ev.fim > t {
+        if !ev.inscritos.contains(eu) {
+            v.push(("Participar".into(), "evento/participar".into()));
+        } else {
+            v.push(("Sair do evento".into(), "evento/sair".into()));
+        }
+        v.push(("Ir para Pedralva".into(), "spawn".into()));
+        let placar: Vec<_> = ev.placar().iter().filter(|p| p.0 < 5 || p.1 == eu).map(|(l, id, p)| format!("{}º {}: {}", l + 1, d.nome(id), ev.marca(*p))).collect();
+        format!("§6{}§r, termina em {} minutos.\n{}\n\n{}", ev.tipo().nome, (ev.fim - t).div_ceil(60), ev.tipo().regra, if placar.is_empty() { "Ninguém pontuou ainda.".into() } else { placar.join("\n") })
+    } else {
+        "Nenhum evento agora.".into()
+    };
+    if let Some((quando, tipo)) = evento::proxima(t) {
+        corpo += &format!("\n\nPróximo: {}, {}.", evento::TIPOS[tipo].nome, evento::quando(quando));
+    }
+    corpo += "\n\nAgenda (horário de Brasília):";
+    for (dia, hora, tipo) in evento::AGENDA {
+        corpo += &format!("\n{}, {hora}h: {}", evento::DIAS[usize::try_from(dia).unwrap_or(0)], evento::TIPOS[tipo].nome);
+    }
+    corpo += "\n\nPrêmios: 60, 40 e 25 coroas para os três primeiros e 10 para quem pontuar. Também conta para a meta do clã.";
+    if !ev.ultimo.is_empty() {
+        corpo += &format!("\n\nÚltimo resultado: {}.", ev.ultimo);
+    }
+    if v.is_empty() {
+        v.push(("Menu".into(), "menu".into()));
+    }
+    (corpo, v)
+}
+
+/// Começa, conduz e encerra os eventos. Roda só na superfície e só com alguém nela.
+fn eventos(world: World<'_>, tick: u64) -> Result<(), String> {
+    let api = API.get().ok_or("Sistema ainda carregando.")?;
+    if tick % 2 != 0 || world.dimension_id() != Some(SUPERFICIE) {
+        return Ok(());
+    }
+    let jogadores = api.entities.players(world);
+    if jogadores.is_empty() {
+        return Ok(());
+    }
+    let (ev, centro) = ver(world, |d| (d.evento.clone(), d.warps.get("spawn").map(|l| l.pos)))?;
+    let t = agora();
+    CACANDO.store(ev.tipo == evento::CACA && ev.fim > t, std::sync::atomic::Ordering::Relaxed);
+    let Some(centro) = centro else { return Ok(()) };
+    if ev.fim == 0 {
+        if tick % 20 == 0 {
+            if let Some((inicio, tipo)) = evento::corrente(t).filter(|s| s.0 > ev.agenda) {
+                return comecar_evento(world, tipo, inicio + evento::DURACAO, Some(inicio));
+            }
+            if let Some((inicio, tipo)) = evento::proxima(t).filter(|s| s.0 - t <= evento::AVISO)
+                && AVISADO.swap(inicio, std::sync::atomic::Ordering::Relaxed) != inicio
+            {
+                anunciar(world, &format!("§6{} começa em {} minutos.§r Veja como funciona em /evento.", evento::TIPOS[tipo].nome, (inicio - t).div_ceil(60)));
+            }
+        }
+        return Ok(());
+    }
+    if t >= ev.fim {
+        return encerrar_evento(world).map(|_| ());
+    }
+    if ev.tipo == evento::CACA && tick % 20 == 0 {
+        somar_abates(world)?;
+    }
+    if ev.tipo == evento::CORRIDA || (ev.tipo == evento::TESOURO && tick % 10 == 0) {
+        for n in jogadores {
+            let feito = api.entities.with_entity(world, n, |e| {
+                let (id, v) = (hex(api.mobs.uuid(e)?), e.view()?);
+                if !ev.inscritos.contains(&id) {
+                    return None;
+                }
+                if ev.tipo == evento::TESOURO { procurar(api, e, v.position, ev.tesouro).then_some((id, 1)) } else { correr(api, world, e, id, v.position, v.yaw, centro, tick) }
+            });
+            // Fora da conversa com o jogador, para gravar e anunciar sem ele preso.
+            if let Some(Some((id, valor))) = feito {
+                marcar_evento(world, &id, valor)?;
+                if ev.tipo == evento::TESOURO {
+                    break; // o tesouro mudou de lugar
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+fn marcar_evento(world: World<'_>, id: &str, valor: u64) -> Result<(), String> {
+    let texto = mudar(world, |d| {
+        d.evento.anotar(id, valor);
+        if d.evento.tipo == evento::TESOURO {
+            d.evento.tesouro = esconder(d)?;
+            return Ok(format!("§6{} achou o tesouro!§r Outro já foi escondido.", d.nome(id)));
+        }
+        Ok(format!("§6{}§r completou uma volta em {}.", d.nome(id), d.evento.marca(valor)))
+    })?;
+    anunciar(world, &texto);
+    Ok(())
+}
+
+fn procurar(api: &Api, e: Entity<'_>, p: [f64; 3], tesouro: [i32; 2]) -> bool {
+    let longe = (p[0] - f64::from(tesouro[0]) - 0.5).hypot(p[2] - f64::from(tesouro[1]) - 0.5);
+    api.mobs.message(e, evento::calor(longe), true);
+    longe <= 3.0 && e.vehicle().is_none()
+}
+
+/// Leva o corredor ao próximo anel. Devolve o tempo, em centésimos, quando a volta fecha.
+#[allow(clippy::too_many_arguments)]
+fn correr(api: &Api, world: World<'_>, e: Entity<'_>, id: Id, p: [f64; 3], giro: f32, centro: [f64; 3], tick: u64) -> Option<(Id, u64)> {
+    let mut voltas = tranca(&VOLTAS);
+    let montado = e.vehicle().and_then(|n| api.entities.with_entity(world, n, |m| api.mobs.kind(m).is_some_and(|k| k.starts_with("trovaal:")))) == Some(true);
+    if !montado {
+        let caiu = voltas.remove(&id).is_some();
+        if caiu || tick % 20 == 0 {
+            api.mobs.message(e, if caiu { "§cVocê desmontou: a volta recomeça no primeiro anel" } else { "§6Monte no seu dragão para correr" }, true);
+        }
+        return None;
+    }
+    let (proximo, inicio) = voltas.get(&id).copied().unwrap_or((0, tick));
+    let mut alvo = evento::anel(centro, proximo);
+    #[allow(clippy::cast_possible_truncation)]
+    let chao = world.surface_height(alvo[0].floor() as i32, alvo[2].floor() as i32, moddedmc_api::abi::heightmap::MOTION_BLOCKING);
+    alvo[1] = alvo[1].max(chao.map_or(alvo[1], |y| f64::from(y) + 12.0)); // montanha no caminho
+    let d = [alvo[0] - p[0], alvo[1] - p[1], alvo[2] - p[2]];
+    let longe = d.iter().map(|c| c * c).sum::<f64>().sqrt();
+    if longe > evento::RAIO_ANEL {
+        if tick % 10 == 0 {
+            let nome = if proximo == evento::ANEIS { "Chegada".into() } else { format!("Anel {} de {}", proximo + 1, evento::ANEIS) };
+            let altura = if d[1] > 8.0 { ", suba" } else if d[1] < -8.0 { ", desça" } else { "" };
+            api.mobs.message(e, &format!("§6{nome}§r: {longe:.0} blocos, {}{altura}", evento::seta(p, giro, alvo)), true);
+            // Uma trilha à frente aponta o caminho mesmo com o anel fora da vista.
+            for k in [10.0, 14.0, 18.0] {
+                let f = f64::min(k / longe, 1.0);
+                api.efeitos.particles(world, "minecraft:end_rod", [p[0] + d[0] * f, p[1] + 1.0 + d[1] * f, p[2] + d[2] * f], [0.1; 3], 0.0, 2);
+            }
+            let raio = [alvo[0] - centro[0], alvo[2] - centro[2]].map(|c| c / 90.0);
+            for k in 0..20 {
+                let (s, c) = (f64::from(k) * std::f64::consts::TAU / 20.0).sin_cos();
+                api.efeitos.particles(world, "minecraft:flame", [alvo[0] + raio[0] * c * 6.0, alvo[1] + s * 6.0, alvo[2] + raio[1] * c * 6.0], [0.05; 3], 0.0, 1);
+            }
+        }
+        return None;
+    }
+    api.efeitos.play_sound(world, p, "minecraft:block.note_block.bell", moddedmc_api::abi::SOUND_NEUTRAL, 1.0, 1.4);
+    // O relógio começa no primeiro anel, e a chegada já abre a volta seguinte.
+    voltas.insert(id.clone(), if proximo == evento::ANEIS || proximo == 0 { (1, tick) } else { (proximo + 1, inicio) });
+    (proximo == evento::ANEIS).then(|| (id, (tick - inicio) * 5))
+}
+
 fn tique(world: World<'_>, tick: u64, _: &[ContentEvent]) {
     TIQUE.store(tick, std::sync::atomic::Ordering::Relaxed);
+    aventura::tique(world, tick);
+    if let Err(e) = eventos(world, tick)
+        && tick % 1200 == 0
+    {
+        moddedmc_api::warn(&e);
+    }
     let Some(api) = API.get() else { return };
     let dim = world.dimension_id();
     tranca(&ASSENTOS).retain(|a| {
@@ -1316,6 +1663,9 @@ fn bloco(c: &PlayerBlockPermission<'_>, operador: bool) -> bool {
 }
 
 fn usar(c: &PreUseRay<'_>) -> bool {
+    if c.main_hand && c.block.is_some_and(|(p, _)| aventura::clicar(c, p)) {
+        return true;
+    }
     if let (Some((p, _)), Some(dim), Some(player)) = (c.block, c.world.dimension_id(), c.player.as_player()) {
         let k = format!("{dim}|{}|{}|{}", p.x, p.y, p.z);
         if let Ok(Some(acao)) = ver(c.world, |d| d.pontos.get(&k).cloned()) {
@@ -1392,6 +1742,9 @@ fn explosao(c: &mut ExplosionBlocks<'_>) {
 
 /// Vale para qualquer dano de jogador em jogador: arma, flecha e ataque de dragão. Verdadeiro impede.
 fn poupar(world: World<'_>, vitima: Player<'_>, golpe: DamageSource<'_>) -> bool {
+    if let Some(impede) = aventura::golpe(world, vitima, &golpe) {
+        return impede;
+    }
     let Some(autor) = golpe.causing.filter(|a| a.as_player().is_some_and(|p| p.name() != vitima.name())) else { return false };
     let p = vitima.position();
     let livre = (|| {
