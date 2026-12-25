@@ -1,0 +1,101 @@
+# A árvore de habilidades: comprar degraus na tela e o que cada ramo faz.
+mods target/mods/eldravar.mmc target/mods/trovaal.mmc
+start
+wait 1
+reject panicked|Failed to load function
+botstart ana
+await 40 \[bot\] joined as ana
+cmd gamemode survival ana
+cmd time set day
+cmd gamerule minecraft:spawn_mobs false
+cmd fill -8 99 -8 8 99 24 minecraft:stone
+cmd fill -8 100 -8 8 106 24 minecraft:air
+cmd tp ana 0.5 100 0.5 0 0
+# o quadro do canto chega na entrada
+# (sai de novo a cada mudança; a primeira pode chegar antes desta linha)
+# sem ponto não aprende
+wait 1.1
+bot cmd habilidades melhorar cura
+await 5 Custa 1 pontos e voc. tem 0
+cmd give ana eldravar:coroa 150
+cmd give ana eldravar:casca_ancestral 100
+wait 1.1
+bot cmd depositar
+await 5 guardou 170 coroas
+await 5 170 coroas
+wait 1.1
+bot cmd evoluir subir
+wait 1.1
+bot cmd evoluir subir
+wait 1.1
+bot cmd evoluir subir
+wait 1.1
+bot cmd evoluir subir
+wait 1.1
+bot cmd evoluir subir
+await 5 Poder 5
+# a tela: um clique em cada galho
+wait 1.1
+bot cmd habilidades
+wait 0.6
+bot expect slot 37 minecraft:lime_dye 1
+bot expect slot 28 minecraft:gray_dye 1
+bot inventory-click 43 left
+await 5 For.a: Bra.o Forte
+wait 1.1
+bot expect slot 43 minecraft:netherite_axe 1
+bot expect slot 34 minecraft:lime_dye 1
+bot inventory-click 39 left
+await 5 Espada: Fio Afiado
+wait 1.1
+bot inventory-click 41 left
+await 5 Escudo: Guarda
+wait 1.1
+bot inventory-click 38 left
+await 5 Magia: Centelha
+wait 1.1
+bot inventory-click 37 left
+await 5 Cura: F.lego
+wait 1.1
+bot expect slot 42 minecraft:yellow_dye 1
+bot inventory-close
+await 5 Poder 10
+# força sempre; espada só com espada; escudo só com escudo
+wait 1
+await-cmd 5 is 0.5$ && attribute ana minecraft:attack_damage modifier value get eldravar:forca
+await-cmd 5 is 0(\.0)?$|no modifier|Could not find && attribute ana minecraft:attack_damage modifier value get eldravar:espada
+cmd item replace entity ana hotbar.0 with minecraft:iron_sword
+cmd item replace entity ana weapon.offhand with minecraft:shield
+bot hotbar 0
+wait 1.2
+await-cmd 5 is 0.06\d*$ && attribute ana minecraft:attack_damage modifier value get eldravar:espada
+await-cmd 5 is 2(\.0)?$ && attribute ana minecraft:armor modifier value get eldravar:escudo
+# cura: meio coração a cada 8 segundos, mesmo com fome
+cmd gamerule minecraft:natural_health_regeneration false
+cmd damage ana 10 minecraft:generic
+wait 1
+cmd data get entity ana Health
+wait 9
+cmd data get entity ana Health
+# magia: raio mágico em monstro à frente, e a espera de 3 segundos
+cmd summon minecraft:husk 0.5 100 8.5 {NoAI:1b,Tags:["alvo"],Health:20f,PersistenceRequired:1b}
+cmd item replace entity ana hotbar.0 with minecraft:blaze_rod
+cmd tp ana 0.5 100 0.5 0 0
+wait 0.5
+bot look 0 0
+bot input sneak
+wait 0.3
+bot use-item main
+wait 0.5
+await-cmd 5 has the following entity data: 14(\.0)?f$ && data get entity @e[tag=alvo,limit=1] Health
+bot use-item main
+await 5 Sua magia ainda est. voltando
+await-cmd 5 has the following entity data: 14(\.0)?f$ && data get entity @e[tag=alvo,limit=1] Health
+# nada disso machuca bicho manso
+cmd summon minecraft:cow 0.5 100 5.5 {NoAI:1b,Tags:["mansa"],Health:10f}
+wait 3.5
+bot use-item main
+wait 0.5
+await-cmd 5 has the following entity data: 10(\.0)?f$ && data get entity @e[tag=mansa,limit=1] Health
+await-cmd 5 has the following entity data: 8(\.0)?f$ && data get entity @e[tag=alvo,limit=1] Health
+stop

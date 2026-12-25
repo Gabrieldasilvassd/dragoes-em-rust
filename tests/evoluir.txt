@@ -335,7 +335,7 @@ await-cmd 5 Test passed && execute if entity @a[name=beto,x=20000,y=216,z=20088,
 botselect ana
 bot cmd dungeon comecar
 await 5 at. a masmorra
-bot cmd dungeon
+bot cmd dungeon masmorra
 await-cmd 8 Test passed && execute if entity @a[name=ana,x=20000,y=216,z=19462,distance=..5]
 cmd effect give ana minecraft:resistance 600 4 true
 bot cmd dungeon comecar

@@ -1,0 +1,34 @@
+fill ~82 ~-12 ~-14 ~107 ~150 ~-14 minecraft:air
+fill ~82 ~-12 ~-13 ~107 ~150 ~-13 minecraft:air
+fill ~82 ~-12 ~-12 ~107 ~150 ~-12 minecraft:air
+fill ~82 ~-12 ~-11 ~107 ~150 ~-11 minecraft:air
+fill ~82 ~-12 ~-10 ~107 ~150 ~-10 minecraft:air
+fill ~82 ~-12 ~-9 ~107 ~150 ~-9 minecraft:air
+fill ~82 ~-12 ~-8 ~107 ~150 ~-8 minecraft:air
+fill ~82 ~-12 ~-7 ~107 ~150 ~-7 minecraft:air
+fill ~82 ~-12 ~-6 ~107 ~150 ~-6 minecraft:air
+fill ~82 ~-12 ~-5 ~107 ~150 ~-5 minecraft:air
+fill ~82 ~-12 ~-4 ~107 ~150 ~-4 minecraft:air
+fill ~82 ~-12 ~-3 ~107 ~150 ~-3 minecraft:air
+fill ~82 ~-12 ~-2 ~107 ~150 ~-2 minecraft:air
+fill ~82 ~-12 ~-1 ~107 ~150 ~-1 minecraft:air
+fill ~82 ~-12 ~0 ~108 ~150 ~0 minecraft:air
+fill ~82 ~-12 ~1 ~107 ~150 ~1 minecraft:air
+fill ~82 ~-12 ~2 ~107 ~150 ~2 minecraft:air
+fill ~82 ~-12 ~3 ~107 ~150 ~3 minecraft:air
+fill ~82 ~-12 ~4 ~107 ~150 ~4 minecraft:air
+fill ~82 ~-12 ~5 ~107 ~150 ~5 minecraft:air
+fill ~82 ~-12 ~6 ~107 ~150 ~6 minecraft:air
+fill ~82 ~-12 ~7 ~107 ~150 ~7 minecraft:air
+fill ~82 ~-12 ~8 ~107 ~150 ~8 minecraft:air
+fill ~82 ~-12 ~9 ~107 ~150 ~9 minecraft:air
+fill ~82 ~-12 ~10 ~107 ~150 ~10 minecraft:air
+fill ~82 ~-12 ~11 ~107 ~150 ~11 minecraft:air
+fill ~82 ~-12 ~12 ~107 ~150 ~12 minecraft:air
+fill ~82 ~-12 ~13 ~107 ~150 ~13 minecraft:air
+fill ~82 ~-12 ~14 ~107 ~150 ~14 minecraft:air
+fill ~82 ~-12 ~15 ~106 ~150 ~15 minecraft:air
+fill ~82 ~-12 ~16 ~106 ~150 ~16 minecraft:air
+fill ~82 ~-12 ~17 ~106 ~150 ~17 minecraft:air
+place template minecraft:eldravar/gelo/25 ~82 ~-30 ~-14
+execute if block ~88 ~-9 ~12 minecraft:andesite run scoreboard players add #pedacos_gelo eld 1

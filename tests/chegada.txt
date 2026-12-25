@@ -1,0 +1,42 @@
+# Quem chega de longe não fica enterrado, nem quando o jogo afunda antes de o terreno carregar.
+mods target/mods/eldravar.mmc target/mods/trovaal.mmc
+start
+wait 1
+reject panicked|Failed to load function
+botstart ana
+await 40 \[bot\] joined as ana
+cmd gamemode survival ana
+wait 1
+bot cmd lobby
+await-cmd 12 Test passed && execute if entity @a[name=ana,x=20000.5,y=216,z=20088.5,distance=..0.3]
+wait 1
+cmd fill 19990 212 20078 20010 215 20098 minecraft:stone
+cmd fill 19990 216 20078 20010 219 20098 minecraft:air
+await-cmd 5 Test passed && execute if block 20005 213 20088 minecraft:stone
+# o que o jogo faz enquanto espera o terreno: afunda reto e para dentro do chão
+cmd tp ana 20000.5 213 20088.5
+wait 1.5
+await-cmd 3 Test passed && execute if entity @a[name=ana,x=20000.5,y=216,z=20088.5,distance=..0.3]
+# meio bloco, porta fechada e escada continuam como estavam
+cmd setblock 20003 216 20088 minecraft:oak_slab[type=bottom]
+cmd tp ana 20003.5 216.5 20088.5
+wait 1
+await-cmd 3 Test passed && execute if entity @a[name=ana,x=20003.5,y=216.5,z=20088.5,distance=..0.3]
+cmd setblock 20003 216 20088 minecraft:oak_door[half=lower,facing=north]
+cmd tp ana 20003.5 216 20088.5
+wait 1
+await-cmd 3 Test passed && execute if entity @a[name=ana,x=20003.5,y=216,z=20088.5,distance=..0.3]
+# preso numa cidade qualquer, com teto baixo: sai no primeiro lugar livre
+cmd tp ana 20005.5 213 20088.5
+wait 1.5
+await-cmd 3 Test passed && execute if entity @a[name=ana,x=20005.5,y=216,z=20088.5,distance=..0.3]
+# saiu do jogo enterrado: ao voltar, fica livre
+cmd gamemode spectator ana
+wait 0.3
+cmd tp ana 20006.5 213 20088.5
+wait 1
+await-cmd 3 Test passed && execute if entity @a[name=ana,x=20006.5,y=213,z=20088.5,distance=..0.3]
+cmd gamemode survival ana
+wait 1.5
+await-cmd 3 Test passed && execute if entity @a[name=ana,x=20006.5,y=216,z=20088.5,distance=..0.3]
+stop

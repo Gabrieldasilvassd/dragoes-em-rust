@@ -1,0 +1,42 @@
+# Quem entra pela primeira vez recebe o kit uma vez só, o mapa e uma dica, e pode calar as dicas.
+mods target/mods/eldravar.mmc target/mods/trovaal.mmc
+start
+reject panicked|Failed to load function|failed to register
+botstart ana
+await 40 \[bot\] joined as ana
+await 30 Bem-vindo a Eldravar
+await 5 Mapa de Eldravar
+await 5 Conhecer Pedralva
+await-cmd 5 Found 64 matching item && clear ana minecraft:bread 0
+await-cmd 5 Found 64 matching item && clear ana minecraft:oak_log 0
+await-cmd 5 Found 1 matching item && clear ana minecraft:filled_map 0
+# passo cumprido paga uma vez e mostra o seguinte
+cmd execute as ana at ana run marcarwarp spawn
+bot cmd dicas
+await 5 Ideias para a sua jornada
+cmd op ana
+wait 1.1
+bot cmd marcarwarp spawn
+await 8 Conhecer Pedralva!
+await 5 Fazer amizade com um drag
+wait 1.1
+bot cmd saldo
+await 5 5 coroas
+# montar num dragão conta como amizade
+cmd dragao gelo aqui
+wait 6
+wait 1.1
+bot cmd dicas parar
+await 5 aparecem mais sozinhas
+# sair e voltar não repete o kit
+wait 1.1
+bot cmd mapa
+await 5 Segure o Mapa
+await-cmd 5 Found 2 matching item && clear ana minecraft:filled_map 0
+cmd kick ana
+wait 2
+botstart ana
+await 40 \[bot\] joined as ana
+wait 7
+await-cmd 5 Found 64 matching item && clear ana minecraft:bread 0
+stop

@@ -1,0 +1,34 @@
+fill ~-106 ~-12 ~18 ~-79 ~150 ~18 minecraft:air
+fill ~-106 ~-12 ~19 ~-79 ~150 ~19 minecraft:air
+fill ~-106 ~-12 ~20 ~-79 ~150 ~20 minecraft:air
+fill ~-105 ~-12 ~21 ~-79 ~150 ~21 minecraft:air
+fill ~-105 ~-12 ~22 ~-79 ~150 ~22 minecraft:air
+fill ~-105 ~-12 ~23 ~-79 ~150 ~23 minecraft:air
+fill ~-105 ~-12 ~24 ~-79 ~150 ~24 minecraft:air
+fill ~-105 ~-12 ~25 ~-79 ~150 ~25 minecraft:air
+fill ~-104 ~-12 ~26 ~-79 ~150 ~26 minecraft:air
+fill ~-104 ~-12 ~27 ~-79 ~150 ~27 minecraft:air
+fill ~-104 ~-12 ~28 ~-79 ~150 ~28 minecraft:air
+fill ~-104 ~-12 ~29 ~-79 ~150 ~29 minecraft:air
+fill ~-103 ~-12 ~30 ~-79 ~150 ~30 minecraft:air
+fill ~-103 ~-12 ~31 ~-79 ~150 ~31 minecraft:air
+fill ~-103 ~-12 ~32 ~-79 ~150 ~32 minecraft:air
+fill ~-102 ~-12 ~33 ~-79 ~150 ~33 minecraft:air
+fill ~-102 ~-12 ~34 ~-79 ~150 ~34 minecraft:air
+fill ~-102 ~-12 ~35 ~-79 ~150 ~35 minecraft:air
+fill ~-101 ~-12 ~36 ~-79 ~150 ~36 minecraft:air
+fill ~-101 ~-12 ~37 ~-79 ~150 ~37 minecraft:air
+fill ~-101 ~-12 ~38 ~-79 ~150 ~38 minecraft:air
+fill ~-100 ~-12 ~39 ~-79 ~150 ~39 minecraft:air
+fill ~-100 ~-12 ~40 ~-79 ~150 ~40 minecraft:air
+fill ~-99 ~-12 ~41 ~-79 ~150 ~41 minecraft:air
+fill ~-99 ~-12 ~42 ~-79 ~150 ~42 minecraft:air
+fill ~-99 ~-12 ~43 ~-79 ~150 ~43 minecraft:air
+fill ~-98 ~-12 ~44 ~-79 ~150 ~44 minecraft:air
+fill ~-98 ~-12 ~45 ~-79 ~150 ~45 minecraft:air
+fill ~-97 ~-12 ~46 ~-79 ~150 ~46 minecraft:air
+fill ~-97 ~-12 ~47 ~-79 ~150 ~47 minecraft:air
+fill ~-96 ~-12 ~48 ~-79 ~150 ~48 minecraft:air
+fill ~-96 ~-12 ~49 ~-79 ~150 ~49 minecraft:air
+place template minecraft:eldravar/forja/26 ~-110 ~-30 ~18
+execute if block ~-83 ~-4 ~41 minecraft:blackstone run scoreboard players add #pedacos_forja eld 1

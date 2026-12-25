@@ -32,12 +32,16 @@ use moddedmc_api::{
 use serde::{Deserialize, Serialize};
 
 use crate::{
+    disputa::{self, Disputa},
     evento::{self, Evento},
     historia::{CAPITULOS, Passo},
 };
 
+mod arvore;
 mod aventura;
+mod esquiva;
 mod loja;
+mod trilha;
 
 type Id = String;
 type Res = Result<String, String>;
@@ -154,6 +158,17 @@ struct Conta {
     capitulo: usize,
     /// Nível de evolução, pago com material das áreas de caça.
     evolucao: usize,
+    /// Degraus de cada ramo, na ordem de `habilidades::RAMOS`.
+    habilidades: crate::habilidades::Ramos,
+    /// Maior andar vencido em cada dungeon.
+    dungeons: [u8; 4],
+    /// Até que andar pode entrar em cada torre. Volta ao primeiro quando desiste.
+    torre_nivel: [u8; 4],
+    /// Caiu nesta torre, neste andar, e ainda não decidiu o que fazer.
+    caido: Option<(aventura::torre::Torre, usize)>,
+    /// Torres já descobertas e baús abertos no dia, por tema e andar.
+    torres: BTreeSet<String>,
+    baus: BTreeMap<String, (u64, u32)>,
     /// Rastros, auras e asas liberados e os que estão em uso, um de cada tipo.
     enfeites: BTreeSet<String>,
     uso: [String; 3],
@@ -170,8 +185,21 @@ struct Conta {
     abates: u64,
     /// De onde saiu do mundo aberto para as ilhas do céu; /mundo volta para cá.
     saida: Option<Local>,
+    /// Reino jurado, na ordem de `disputa::REINOS`. É para sempre.
+    reino: Option<usize>,
     /// Já recebeu o livro do operador.
     guia: bool,
+    /// Já recebeu o mapa do mundo.
+    mapa: bool,
+    /// Quantos itens do kit de chegada já recebeu.
+    chegada: usize,
+    /// Pediu para as dicas não aparecerem sozinhas.
+    sem_dicas: bool,
+}
+impl Conta {
+    fn andares(&self) -> u64 {
+        self.dungeons.iter().map(|n| u64::from(*n)).sum()
+    }
 }
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -223,6 +251,8 @@ struct Dados {
     mercado: Vec<Oferta>,
     proxima: u64,
     evento: Evento,
+    disputa: Disputa,
+    torres: Vec<aventura::torre::Torre>,
     /// Sobe a cada gravação: o servidor recusa uma troca cujos bytes não mudaram.
     passo: u64,
 }
@@ -260,8 +290,27 @@ impl Dados {
         let bonus = self.cla_de(id).and_then(|n| self.clas.get(n)).map_or(0, |c| usize::try_from(c.nivel() - 1).unwrap_or(0));
         RANKS[self.nivel(id)].terrenos + bonus * TERRENOS_POR_NIVEL
     }
-    /// Soma pontos na meta semanal do clã. Ao bater a meta, paga o cofre uma vez e sobe o nível.
+    /// Fecha a disputa se a semana virou e paga quem ajudou o reino vencedor, na mesma gravação.
+    fn fechar_disputa(&mut self, semana: u64) -> Option<(String, Vec<Id>)> {
+        let (texto, mut premiados) = self.disputa.fechar(semana)?;
+        // Saldo no limite não pode impedir o prêmio dos outros.
+        premiados.retain(|id| self.creditar(id, disputa::PREMIO).is_ok());
+        Some((texto, premiados))
+    }
+    /// Soma pontos para o reino jurado e para o clã.
     fn pontuar(&mut self, id: &str, pontos: u64, semana: u64) -> String {
+        let mut texto = String::new();
+        if let Some(r) = self.contas.get(id).and_then(|c| c.reino).filter(|r| *r < disputa::REINOS.len()) {
+            if self.disputa.semana != semana {
+                self.fechar_disputa(semana);
+            }
+            *self.disputa.pontos[r].entry(id.into()).or_default() += pontos;
+            texto = format!(" {}{}§r: {} na disputa.", disputa::REINOS[r].2, disputa::REINOS[r].1, self.disputa.total(r));
+        }
+        texto + &self.pontuar_cla(id, pontos, semana)
+    }
+    /// Meta semanal do clã. Ao bater a meta, paga o cofre uma vez e sobe o nível.
+    fn pontuar_cla(&mut self, id: &str, pontos: u64, semana: u64) -> String {
         let Some(nome) = self.cla_de(id).map(String::from) else { return String::new() };
         let Some(c) = self.clas.get_mut(&nome) else { return String::new() };
         let (antes, paga) = if c.semana.0 == semana { (c.semana.1, c.semana.2) } else { (0, false) };
@@ -427,6 +476,7 @@ pub fn start() -> Result<(), InterfaceUnavailable> {
     content.require_extension(WorldExtension::DescribeState)?;
     let commands = commands::require()?;
     commands.require_tree()?;
+    arvore::start()?;
     aventura::start()?;
     let _ = API.set(Api {
         content,
@@ -447,7 +497,7 @@ pub fn start() -> Result<(), InterfaceUnavailable> {
 }
 
 /// Raiz, descrição e formas de uso. `<x>` é texto, `#x` é número, `!` no início pede operador.
-const COMANDOS: [(&str, &str, &[&str]); 33] = [
+const COMANDOS: [(&str, &str, &[&str]); 38] = [
     ("menu", "Abre o menu de Eldravar", &[""]),
     ("saldo", "Mostra suas coroas guardadas", &[""]),
     ("ricos", "As maiores fortunas", &[""]),
@@ -459,12 +509,16 @@ const COMANDOS: [(&str, &str, &[&str]); 33] = [
     ("marcarcasa", "Marca uma casa onde você está", &["", "<nome>"]),
     ("apagarcasa", "Apaga uma casa", &["<nome>"]),
     ("lobby", "Viaja para o lobby, sem luta e sem fome", &[""]),
+    ("dicas", "Ideias do que fazer, até o primeiro dragão e além", &["", "parar"]),
+    ("mapa", "Entrega o mapa de Eldravar, com você marcado nele", &[""]),
     ("mundo", "Volta das ilhas para onde você estava no mundo aberto", &[""]),
     ("pve", "Áreas de caça, com material para evoluir", &["", "bosque", "cripta", "fornalha"]),
     ("pvp", "Viaja para o Campo de Batalha", &[""]),
     ("duelo", "Desafia alguém na arena", &["", "aceitar", "assistir", "<jogador>"]),
-    ("dungeon", "Viaja para a Masmorra e começa as ondas", &["", "comecar"]),
+    ("dungeon", "Torres de vinte andares, cartas e a Masmorra", &["", "masmorra", "comecar", "ir #numero", "andar #numero", "carta", "carta #numero", "oferta <item>", "renascer <item> #andar", "sair", "desistir"]),
+    ("torre", "Registra a torre deste lugar", &["!", "!fundar <tema>", "!remover", "!nivel #numero"]),
     ("evoluir", "Sobe de nível com material e coroas", &["", "subir"]),
+    ("habilidades", "Árvore de cura, magia, espada, escudo, arco e força", &["", "melhorar <ramo>"]),
     ("efeitos", "Rastros, asas e auras", &["", "rastro", "aura", "asas", "especial", "acao", "esconder", "usar <nome>", "comprar <nome>", "provar <nome>", "tirar"]),
     ("roleta", "Roleta da Sorte, paga com coroas do jogo", &["", "girar"]),
     ("jogo", "Jogos do lobby e recordes", &["", "chao", "luzes", "torre", "sair"]),
@@ -478,6 +532,7 @@ const COMANDOS: [(&str, &str, &[&str]); 33] = [
     ("casadragao", "Constrói uma casa de dragão no seu terreno", &["", "construir"]),
     ("missao", "Missões do dia", &["", "entregar #numero"]),
     ("evento", "Eventos da semana, com hora marcada e prêmios", &["", "participar", "sair", "!iniciar <tipo> #minutos", "!encerrar", "!esconder"]),
+    ("disputa", "Disputa entre os três reinos", &["", "!encerrar"]),
     ("historia", "A Coroa Partida, a história de Eldravar", &["", "concluir", "diario", "ler #numero"]),
     ("ponto", "Marca um bloco clicável do reino", &["!<acao>"]),
     ("mercado", "Mercado dos jogadores", &["", "vender #preco", "comprar #numero", "retirar #numero"]),
@@ -500,8 +555,15 @@ pub fn register(reg: &mut Registry<'_>) -> Result<(), RegistrationError> {
                     (parte, Argument::Literal)
                 };
                 let ultimo = i + 1 == forma.split_whitespace().count();
-                nos.push(Branch { node: Node { parent: pai, name, argument, tag: ultimo.then_some(tag) }, op_level });
-                pai = u32::try_from(nos.len() - 1).ok();
+                // "carta" e "carta #numero" dividem o mesmo começo: o nome não pode entrar duas vezes.
+                let lugar = nos.iter().position(|n| n.node.parent == pai && n.node.name == name).unwrap_or_else(|| {
+                    nos.push(Branch { node: Node { parent: pai, name, argument, tag: None }, op_level });
+                    nos.len() - 1
+                });
+                if ultimo {
+                    nos[lugar].node.tag = Some(tag);
+                }
+                pai = u32::try_from(lugar).ok();
             }
         }
         api.commands.add_tree(reg, raiz, descricao, 0, formas.contains(&"").then_some(tag), &nos)?;
@@ -517,6 +579,7 @@ pub fn register(reg: &mut Registry<'_>) -> Result<(), RegistrationError> {
     entities::require().map_err(|_| RegistrationError::InvalidDefinition)?.on_any_damage_accepted(reg, aventura::acertou)?;
     moddedmc_api::block_output::require().map_err(|_| RegistrationError::InvalidDefinition)?.on_player_break(reg, aventura::quebrou)?;
     loja::register(reg)?;
+    esquiva::register(reg)?;
     api.vida.on_player_join(reg, |world, player, uuid| {
         let id = hex(uuid);
         if let Err(e) = conhecer(world, player, &id) {
@@ -584,6 +647,16 @@ fn agir(world: World<'_>, player: Player<'_>, corpo: Entity<'_>, args: &[&str], 
     let uuid = API.get().and_then(|a| a.mobs.uuid(corpo)).ok_or("Jogador sem identidade.")?;
     let quem = Quem { player, corpo, uuid, id: hex(uuid) };
     conhecer(world, player, &quem.id)?;
+    // O juramento é um time do jogo. O primeiro vale para sempre; todo ponto passa por aqui antes.
+    if ver(world, |d| d.contas.get(&quem.id).is_some_and(|c| c.reino.is_none()))?
+        && let Some(time) = API.get().and_then(|a| a.mobs.team(corpo))
+        && let Some(r) = disputa::REINOS.iter().position(|x| x.0 == time)
+    {
+        mudar(world, |d| {
+            d.conta(&quem.id).reino = Some(r);
+            Ok(())
+        })?;
+    }
     let p = player.position();
     let r = executar(world, Some(&quem), origem.or(Some(([p.x, p.y, p.z], [p.yaw, p.pitch]))), args);
     if r.is_ok() && matches!(args, ["livro" | "bencao", _, ..] | ["fala", "rei", ..] | ["missao", "entregar", ..]) {
@@ -688,7 +761,7 @@ fn executar(world: World<'_>, quem: Option<&Quem<'_>>, origem: Option<([f64; 3],
     let local = Local { dim: dim.into(), pos, olhar };
 
     match (raiz, sub) {
-        ("vip", "dar") | ("terreno", "proteger" | "arena") | ("evento", "iniciar" | "encerrar" | "esconder") | ("marcarwarp" | "registro" | "ponto", _) if !operador => return Err("Só operadores podem usar isto.".into()),
+        ("vip", "dar") | ("terreno", "proteger" | "arena") | ("evento", "iniciar" | "encerrar" | "esconder") | ("disputa", "encerrar") | ("marcarwarp" | "registro" | "ponto" | "torre", _) if !operador => return Err("Só operadores podem usar isto.".into()),
         ("vip", "dar") => {
             let (nome, rank, dias) = (palavra(args, 2)?, palavra(args, 3)?, numero(args, 4)?.min(3650));
             let nivel = RANKS.iter().position(|r| r.nome == rank).ok_or("Ranks: aldeao, escudeiro, cavaleiro, lorde.")?;
@@ -706,6 +779,7 @@ fn executar(world: World<'_>, quem: Option<&Quem<'_>>, origem: Option<([f64; 3],
             return Ok("Evento iniciado.".into());
         }
         ("evento", "encerrar") => return encerrar_evento(world),
+        ("disputa", "encerrar") => return virar_disputa(world),
         ("evento", "esconder") => {
             return mudar(world, |d| {
                 if d.evento.fim == 0 || d.evento.tipo != evento::TESOURO {
@@ -752,6 +826,7 @@ fn executar(world: World<'_>, quem: Option<&Quem<'_>>, origem: Option<([f64; 3],
                 Ok(format!("Ponto {acao} marcado."))
             });
         }
+        ("torre", s) if s != "nivel" => return aventura::torre::registrar(world, pos, sub, args),
         ("registro", _) => return ler_registro(dim, bx, bz),
         _ => {}
     }
@@ -762,7 +837,7 @@ fn executar(world: World<'_>, quem: Option<&Quem<'_>>, origem: Option<([f64; 3],
     match (raiz, sub) {
         ("menu", _) => {
             let (coroas, rank, cla) = ver(world, |d| (d.contas.get(eu).map_or(0, |c| c.coroas), RANKS[d.nivel(eu)].nome, d.cla_de(eu).unwrap_or("nenhum").to_string()))?;
-            mostrar(q, "Eldravar", format!("Saldo: {coroas} coroas\nRank: {rank}\nClã: {cla}"), &[("Ir para o lobby", "lobby"), ("Voltar ao mundo aberto", "mundo"), ("Ir para Pedralva", "spawn"), ("Minha casa", "casa"), ("Marcar casa aqui", "marcarcasa"), ("Lugares públicos", "warp"), ("A história", "historia"), ("Missões do dia", "missao"), ("Eventos da semana", "evento"), ("Mercado", "mercado"), ("Kits", "kit"), ("Meu clã", "cla"), ("Este terreno", "terreno"), ("Casa do dragão", "casadragao"), ("Guardar moedas", "depositar"), ("Mais ricos", "ricos")].map(|(a, b)| (a.into(), b.into())))
+            mostrar(q, "Eldravar", format!("Saldo: {coroas} coroas\nRank: {rank}\nClã: {cla}"), &[("O que fazer agora", "dicas"), ("Ir para o lobby", "lobby"), ("Voltar ao mundo aberto", "mundo"), ("Ir para Pedralva", "spawn"), ("Minha casa", "casa"), ("Marcar casa aqui", "marcarcasa"), ("Lugares públicos", "warp"), ("Mapa do mundo", "mapa"), ("A história", "historia"), ("Habilidades", "habilidades"), ("Missões do dia", "missao"), ("Eventos da semana", "evento"), ("Disputa entre reinos", "disputa"), ("Mercado", "mercado"), ("Kits", "kit"), ("Meu clã", "cla"), ("Este terreno", "terreno"), ("Casa do dragão", "casadragao"), ("Guardar moedas", "depositar"), ("Mais ricos", "ricos")].map(|(a, b)| (a.into(), b.into())))
         }
         ("saldo", _) => ver(world, |d| format!("Você tem {} coroas guardadas.", d.contas.get(eu).map_or(0, |c| c.coroas))),
         ("ricos", _) => ver(world, |d| {
@@ -895,6 +970,10 @@ fn executar(world: World<'_>, quem: Option<&Quem<'_>>, origem: Option<([f64; 3],
             let (corpo, botoes) = ver(world, |d| painel_evento(d, eu))?;
             mostrar(q, "Eventos da semana", corpo, &botoes)
         }
+        ("disputa", _) => {
+            let corpo = ver(world, |d| painel_disputa(d, eu))?;
+            mostrar(q, "Disputa entre reinos", corpo, &[("Missões do dia", "missao"), ("Eventos da semana", "evento"), ("A história", "historia"), ("Menu", "menu")].map(|(a, b)| (a.into(), b.into())))
+        }
         ("missao", "entregar") => {
             let n = usize::try_from(numero(args, 2)?).unwrap_or(0) - 1;
             let hoje = agora() / DIA;
@@ -990,7 +1069,10 @@ fn executar(world: World<'_>, quem: Option<&Quem<'_>>, origem: Option<([f64; 3],
             esperar(world, eu, &format!("tesouro-{lugar}"), DIA, premio, "Você já pegou sua parte daqui")?;
             Ok(format!("Você achou {premio} coroas! Elas foram para o seu saldo. Volte amanhã."))
         }
-        ("lobby" | "mundo" | "ir" | "pve" | "pvp" | "duelo" | "dungeon" | "evoluir" | "efeitos" | "roleta" | "jogo", _) => aventura::comando(world, q, pos, raiz, sub, args),
+        ("habilidades", _) => arvore::comando(world, q, sub, args.get(2..).unwrap_or_default()),
+        ("dicas", _) => trilha::comando(world, q, sub),
+        ("mapa", _) => aventura::mapa(world, q),
+        ("lobby" | "mundo" | "ir" | "pve" | "pvp" | "duelo" | "dungeon" | "evoluir" | "efeitos" | "roleta" | "jogo" | "torre", _) => aventura::comando(world, q, pos, raiz, sub, args),
         ("guia", _) => aventura::guia(world, q),
         ("historia", _) => historia(world, q, pos[1], sub, args),
         ("cla", _) => cla(world, q, sub, args),
@@ -1448,6 +1530,36 @@ fn painel_evento(d: &Dados, eu: &str) -> (String, Vec<(String, String)>) {
     (corpo, v)
 }
 
+fn painel_disputa(d: &Dados, eu: &str) -> String {
+    let semana = agora() / (7 * DIA);
+    let meu = d.contas.get(eu).and_then(|c| c.reino);
+    let mut v: Vec<_> = disputa::REINOS.iter().enumerate().map(|(r, x)| (if d.disputa.semana == semana { d.disputa.total(r) } else { 0 }, r, x)).collect();
+    v.sort_by_key(|x| std::cmp::Reverse(x.0));
+    let mut corpo = String::from("Pontos desta semana:");
+    for (total, r, (_, nome, cor)) in v {
+        corpo += &format!("\n{cor}{nome}§r: {total} (vitórias: {}){}", d.disputa.vitorias[r], if meu == Some(r) { ", o seu" } else { "" });
+    }
+    corpo += &match meu {
+        Some(r) => format!("\n\nVocê fez {} pontos.", if d.disputa.semana == semana { d.disputa.pontos.get(r).and_then(|p| p.get(eu)).copied().unwrap_or(0) } else { 0 }),
+        None => "\n\nVocê ainda não jurou a um reino. É para sempre! Escreva:\n/trigger reino set 1 para Norvendal\n/trigger reino set 2 para Solmar\n/trigger reino set 3 para Brasmonte".into(),
+    };
+    corpo += &format!("\n\nMissão do dia vale 1 ponto, relíquia 2, capítulo da história 3 e evento de 1 a 3. Fecha {}. Quem ajudar o reino vencedor ganha {} coroas.", evento::quando((semana + 1) * 7 * DIA), disputa::PREMIO);
+    if !d.disputa.ultimo.is_empty() {
+        corpo += &format!("\n\nÚltima vitória: {}.", d.disputa.ultimo);
+    }
+    corpo
+}
+
+/// Encerra a disputa, paga e anuncia.
+fn virar_disputa(world: World<'_>) -> Res {
+    let Some((texto, premiados)) = mudar(world, |d| Ok(d.fechar_disputa(agora() / (7 * DIA))))? else { return Ok("Ninguém pontuou nesta disputa.".into()) };
+    anunciar(world, &format!("§6§lFim da disputa entre reinos!§r Venceu {texto}."));
+    for id in premiados {
+        avisar(world, &id, &format!("§6Seu reino venceu! Você recebeu {} coroas.", disputa::PREMIO));
+    }
+    Ok(texto)
+}
+
 /// Começa, conduz e encerra os eventos. Roda só na superfície e só com alguém nela.
 fn eventos(world: World<'_>, tick: u64) -> Result<(), String> {
     let api = API.get().ok_or("Sistema ainda carregando.")?;
@@ -1457,6 +1569,9 @@ fn eventos(world: World<'_>, tick: u64) -> Result<(), String> {
     let jogadores = api.entities.players(world);
     if jogadores.is_empty() {
         return Ok(());
+    }
+    if tick % 100 == 0 && ver(world, |d| d.disputa.semana != agora() / (7 * DIA))? {
+        virar_disputa(world)?;
     }
     let (ev, centro) = ver(world, |d| (d.evento.clone(), d.warps.get("spawn").map(|l| l.pos)))?;
     let t = agora();
@@ -1564,8 +1679,50 @@ fn correr(api: &Api, world: World<'_>, e: Entity<'_>, id: Id, p: [f64; 3], giro:
     (proximo == evento::ANEIS).then(|| (id, (tick - inicio) * 5))
 }
 
+/// Quantas conferências seguidas cada pessoa passou dentro de um bloco cheio.
+static ENTERRADOS: Mutex<BTreeMap<i32, u8>> = Mutex::new(BTreeMap::new());
+/// Numa viagem longa, o jogo afunda a pessoa enquanto o terreno não chega, e o motor aceita qualquer posição que ele mande.
+/// Quem ficou dentro de um bloco cheio volta para cima dele. Porta, escada e andaime não contam.
+fn desenterrar(world: World<'_>) {
+    let Some(api) = API.get() else { return };
+    let caixas = |p: Pos| world.collision_shape(p).unwrap_or_default();
+    for n in api.entities.players(world) {
+        let para = api.entities.with_entity(world, n, |e| {
+            if e.vehicle().is_some() || api.mobs.game_mode(e) == Some(3) {
+                return None;
+            }
+            let p = e.view()?.position;
+            #[allow(clippy::cast_possible_truncation)]
+            let [x, y, z] = [p[0], p[1] + 0.2, p[2]].map(|c| c.floor() as i32);
+            // Quem afunda de verdade para em cima do bloco de baixo, um inteiro ou mais dentro do chão.
+            let cheio = caixas(Pos { x, y, z }).iter().any(|c| c.min[1] <= 0.0 && [0, 2].iter().all(|i| c.min[*i] <= 0.0 && c.max[*i] >= 1.0) && f64::from(y) + f64::from(c.max[1]) > p[1] + 0.2);
+            if !cheio {
+                return None;
+            }
+            let h = (y + 1..=y + 40).find(|h| (0..2).all(|i| caixas(Pos { x, y: h + i, z }).is_empty()))?;
+            let chao = caixas(Pos { x, y: h - 1, z }).iter().map(|c| f64::from(c.max[1])).fold(0.0, f64::max);
+            Some([p[0], f64::from(h - 1) + chao, p[2]])
+        }).flatten();
+        let mut presos = tranca(&ENTERRADOS);
+        let Some(para) = para else { presos.remove(&n); continue };
+        let vezes = presos.entry(n).or_insert(0);
+        *vezes += 1;
+        if *vezes >= 2 {
+            presos.remove(&n);
+            drop(presos);
+            if let Some(dim) = world.dimension_id() {
+                api.entities.with_entity(world, n, |e| e.as_player().is_some_and(|p| p.teleport(dim, para[0], para[1], para[2], None)));
+            }
+        }
+    }
+}
+
 fn tique(world: World<'_>, tick: u64, _: &[ContentEvent]) {
     TIQUE.store(tick, std::sync::atomic::Ordering::Relaxed);
+    if tick % 5 == 0 {
+        desenterrar(world);
+    }
+    arvore::tique(world, tick);
     aventura::tique(world, tick);
     if let Err(e) = eventos(world, tick)
         && tick % 1200 == 0
@@ -1659,6 +1816,10 @@ fn construir_estabulo(world: World<'_>, q: &Quem<'_>, dim: &str, pos: [f64; 3], 
     Ok(format!("Casa pronta por {PRECO_ESTABULO} coroas! Ponha a comida do dragão nos barris e o ovo em cima do ninho. Clique no ninho para ver como todos estão."))
 }
 
+/// As ilhas do céu (lobby, jogos, duelo, PVP, caça) não mudam nem para operador no criativo: só por comando, como `/setblock`.
+fn ilha(world: World<'_>, p: [f64; 3]) -> bool {
+    world.dimension_id() == Some(SUPERFICIE) && (crate::zonas::em(p).is_some() || aventura::torre::em(p))
+}
 fn permitido(world: World<'_>, quem: Entity<'_>, x: i32, z: i32, mexer: bool) -> bool {
     let (Some(api), Some(dim)) = (API.get(), world.dimension_id()) else { return false };
     let Some(id) = api.mobs.uuid(quem) else { return false };
@@ -1674,7 +1835,7 @@ fn negar(e: Entity<'_>) {
 }
 
 fn bloco(c: &PlayerBlockPermission<'_>, operador: bool) -> bool {
-    if !operador && !permitido(c.world, c.player, c.position.x, c.position.z, true) {
+    if ilha(c.world, [c.position.x, c.position.y, c.position.z].map(f64::from)) || !operador && !permitido(c.world, c.player, c.position.x, c.position.z, true) {
         negar(c.player);
         return false;
     }
@@ -1683,6 +1844,9 @@ fn bloco(c: &PlayerBlockPermission<'_>, operador: bool) -> bool {
 }
 
 fn usar(c: &PreUseRay<'_>) -> bool {
+    if API.get().is_some_and(|api| arvore::magia(api, c)) {
+        return true;
+    }
     if c.main_hand && c.block.is_some_and(|(p, _)| aventura::clicar(c, p)) {
         return true;
     }
@@ -1708,7 +1872,7 @@ fn usar(c: &PreUseRay<'_>) -> bool {
     {
         return true;
     }
-    if criativo_operador(c.player) {
+    if criativo_operador(c.player) && !ilha(c.world, c.eye) {
         return false;
     }
     let id = ler_item(c.stack_nbt).map(|i| i.1).unwrap_or_default();
@@ -1717,8 +1881,8 @@ fn usar(c: &PreUseRay<'_>) -> bool {
     let nega = if id.ends_with("bucket") || id == "minecraft:flint_and_steel" || id == "minecraft:fire_charge" {
         (0..=20).any(|i| {
             let t = f64::from(i) / 20.0;
-            let em = |k: usize| (c.eye[k] + (c.end[k] - c.eye[k]) * t).floor() as i32;
-            !permitido(c.world, c.player, em(0), em(2), true)
+            let p: [f64; 3] = std::array::from_fn(|k| c.eye[k] + (c.end[k] - c.eye[k]) * t);
+            ilha(c.world, p) || !permitido(c.world, c.player, p[0].floor() as i32, p[2].floor() as i32, true)
         })
     } else {
         c.block.is_some_and(|(p, _)| usavel(c.world, p) && !permitido(c.world, c.player, p.x, p.z, false))
@@ -1762,6 +1926,10 @@ fn explosao(c: &mut ExplosionBlocks<'_>) {
 
 /// Vale para qualquer dano de jogador em jogador: arma, flecha e ataque de dragão. Verdadeiro impede.
 fn poupar(world: World<'_>, vitima: Player<'_>, golpe: DamageSource<'_>) -> bool {
+    let eu = API.get().and_then(|api| vitima.with_entity_context(|_, v| api.mobs.uuid(v)).flatten()).map(hex);
+    if eu.is_some_and(|eu| esquiva::escapa(&eu, golpe.damage_type)) {
+        return true;
+    }
     if let Some(impede) = aventura::golpe(world, vitima, &golpe) {
         return impede;
     }
@@ -1869,6 +2037,11 @@ mod tests {
     fn meta_do_cla_paga_uma_vez_por_semana() {
         let mut d = Dados::default();
         assert_eq!(d.pontuar("a", 5, 1), "");
+        // Com reino jurado, o ponto vai para a disputa mesmo sem clã, e a semana nova paga a anterior.
+        d.conta("j").reino = Some(1);
+        assert_eq!(d.pontuar("j", 2, 1), " §6Solmar§r: 2 na disputa.");
+        assert_eq!(d.pontuar("j", 1, 2), " §6Solmar§r: 1 na disputa.");
+        assert_eq!((d.conta("j").coroas, d.disputa.vitorias), (disputa::PREMIO, [0, 1, 0]));
         d.clas.insert("x".into(), Cla { dono: "a".into(), membros: vec!["a".into()], ..Cla::default() });
         let base = d.limite_terrenos("a");
         d.pontuar("a", 14, 1);

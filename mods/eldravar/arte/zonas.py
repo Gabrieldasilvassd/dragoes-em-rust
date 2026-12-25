@@ -172,12 +172,13 @@ def masmorra():
     return "Masmorra", pal, {"tenda": TENDA, "torre": torre(4, 30, [2, 2, 3, 3, 4])}, ops, volta(62) + [(0, 1, 0, "dungeon-comecar", "lodestone", "Começar a Masmorra")]
 
 ZONAS = {"lobby": lobby, "duelo": duelo, "pvp": pvp, "bosque": bosque, "cripta": cripta, "fornalha": fornalha, "masmorra": masmorra}
-if __name__ == "__main__":
+def desenhar(desenhos):
     vistas = [a[6:] for a in sys.argv[1:] if a.startswith("vista=")]
-    for nome in [a for a in sys.argv[1:] if a in ZONAS] or list(ZONAS):
-        titulo, pal, comp, ops, pontos = ZONAS[nome]()
+    for nome in [a for a in sys.argv[1:] if a in desenhos] or list(desenhos):
+        titulo, pal, comp, ops, pontos = desenhos[nome]()
         feito = json.loads(req("/api/build", {"spec": {"name": titulo, "minecraftVersion": "26.3", "seed": 31, "palette": COMUM | pal, "components": comp, "operations": ops}}))
         print(nome, len(pontos), "pontos;", feito["summary"][:900])
         open(nome + ".schem", "wb").write(req("/api/export/schem"))
         json.dump({"origem": feito["build"]["origin"], "pontos": pontos}, open(nome + ".json", "w", encoding="utf-8"), ensure_ascii=False)
         for v in vistas: open(f"E:/moddedmc/prints/{nome}-{v}.png", "wb").write(req("/api/render.png?size=1400&views=" + v)); print("imagem", nome, v)
+if __name__ == "__main__": desenhar(ZONAS)

@@ -1,0 +1,71 @@
+# Lobby, jogos e PVP: nem operador no criativo quebra, coloca, derrama ou acende.
+mods target/mods/eldravar.mmc target/mods/trovaal.mmc
+start
+wait 1
+reject panicked|Failed to load function
+botstart ana
+await 40 \[bot\] joined as ana
+cmd op ana
+cmd gamemode creative ana
+bot cmd lobby
+await-cmd 12 Test passed && execute if entity @a[name=ana,x=20000.5,y=216,z=20088.5,distance=..0.3]
+wait 1
+cmd fill 19998 215 20084 20003 215 20090 minecraft:stone
+await-cmd 5 Test passed && execute if block 20000 215 20087 minecraft:stone
+bot dig start 20000 215 20087 up
+wait 1
+bot dig finish
+wait 1
+await-cmd 3 Test passed && execute if block 20000 215 20087 minecraft:stone
+cmd item replace entity ana hotbar.0 with minecraft:dirt 5
+bot hotbar 0
+bot use 20000 215 20086 up
+wait 1
+await-cmd 3 Test passed && execute if block 20000 216 20086 minecraft:air
+cmd item replace entity ana hotbar.0 with minecraft:lava_bucket
+bot look 0 90
+bot use-item main
+wait 1
+await-cmd 3 Test failed && execute if block 20000 216 20088 minecraft:lava
+# no sobrevivência também não
+cmd gamemode survival ana
+bot dig start 20000 215 20087 up
+wait 9
+bot dig finish
+wait 1
+await-cmd 3 Test passed && execute if block 20000 215 20087 minecraft:stone
+# PVP
+cmd gamemode creative ana
+cmd fill 19398 215 20070 19402 215 20074 minecraft:stone
+cmd tp ana 19400.5 216 20072.5
+wait 2
+cmd fill 19398 215 20070 19402 215 20074 minecraft:stone
+await-cmd 5 Test passed && execute if block 19400 215 20071 minecraft:stone
+bot dig start 19400 215 20071 up
+wait 1
+bot dig finish
+wait 1
+await-cmd 3 Test passed && execute if block 19400 215 20071 minecraft:stone
+# fora das ilhas o operador continua construindo
+cmd tp ana 21000.5 216 20072.5
+wait 2
+cmd fill 20998 215 20070 21002 215 20074 minecraft:stone
+await-cmd 5 Test passed && execute if block 21000 215 20071 minecraft:stone
+cmd tp ana 21000.5 216 20072.5
+wait 1.5
+await-cmd 5 Test passed && execute if entity @a[name=ana,x=21000.5,y=216,z=20072.5,distance=..0.6]
+bot dig start 21000 215 20071 up
+wait 1
+bot dig finish
+wait 1
+await-cmd 3 Test passed && execute if block 21000 215 20071 minecraft:air
+cmd item replace entity ana hotbar.0 with minecraft:dirt 5
+bot use 21000 215 20070 up
+wait 1
+await-cmd 3 Test passed && execute if block 21000 216 20070 minecraft:dirt
+cmd item replace entity ana hotbar.0 with minecraft:lava_bucket
+bot look 0 90
+bot use-item main
+wait 1
+await-cmd 3 Test passed && execute if block 21000 216 20072 minecraft:lava
+stop

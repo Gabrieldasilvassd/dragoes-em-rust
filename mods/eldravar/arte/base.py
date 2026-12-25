@@ -55,9 +55,9 @@ MAR = -13
 def nome(t): b = t.encode(); return struct.pack('>H', len(b)) + b
 def letreiro(x, y, z, t, cor='gold'): return f'summon minecraft:text_display ~{x} ~{y} ~{z} ' + snbt({'Tags': ['eld_texto'], 'billboard': 'center', 'text': {'text': t, 'color': cor, 'bold': True}})
 PERTO = 'distance=..260'
-def ilha(arquivo, titulo, meio, raio, inaugurar, chave='', ceu=None):
+def ilha(arquivo, titulo, meio, raio, inaugurar, chave='', ceu=None, alto=0):
     """Parte o desenho em pedaços de 32x32 e escreve as funções que o erguem. `meio` e `raio` são do círculo da ilha; `inaugurar` recebe o total e devolve os comandos finais.
-    `ceu` é a altura do chão de uma ilha voadora: sem mar em volta nem pilar embaixo."""
+    `ceu` é a altura do chão de uma ilha voadora: sem mar em volta nem pilar embaixo. `alto` é até onde limpar o morro que houver no círculo; sem ele, limpa o quadrado."""
     A = Path(__file__).resolve().parent; pasta = chave + '/' if chave else ''; suf = '_' + chave if chave else ''
     S = ler_nbt(gzip.decompress((A / f'{arquivo}.schem').read_bytes())); S = S.get('Schematic', S)
     META = json.loads((A / f'{arquivo}.json').read_text(encoding='utf-8')); OX, OY, OZ = META['origem']
@@ -92,7 +92,7 @@ def ilha(arquivo, titulo, meio, raio, inaugurar, chave='', ceu=None):
         return prova, gzip.compress(b'\x0a\0\0\x03\0\x0bDataVersion' + struct.pack('>i', S['DataVersion']) + b'\x09\0\x04size\x03\0\0\0\x03' + struct.pack('>iii', 32, LY, 32)
             + b'\x09\0\x08entities\x0a\0\0\0\0\x09\0\x07palette\x0a' + struct.pack('>i', len(pal)) + paleta + b'\x09\0\x06blocks\x0a' + struct.pack('>i', len(lista)) + b''.join(lista) + b'\0', mtime=0)
     CENTRO = f'execute at @e[type=minecraft:marker,tag=eld_centro{suf},limit=1]'; CONTA = f'#pedacos{suf} eld'; OK = f'#ok{suf} eld'
-    pedacos = []
+    pedacos = []; passo = 20 if alto else 6
     for z0 in range(0, LZ, 32):
         for x0 in range(0, LX, 32):
             prova, p = pedaco(x0, z0)
@@ -101,6 +101,10 @@ def ilha(arquivo, titulo, meio, raio, inaugurar, chave='', ceu=None):
             # O `place template` do servidor só procura no espaço `minecraft`.
             arq = R / f'data/minecraft/structure/eldravar/{pasta}{k}.nbt'; arq.parent.mkdir(parents=True, exist_ok=True); arq.write_bytes(p)
             limpar = [f'fill ~{x} ~{y} ~{z} ~{x + 31} ~{y + 31} ~{z + 31} minecraft:air' for y in (range(OY, OY + LY, 32) if ceu else (MAR + 1, MAR + 33, MAR + 65))]
+            if alto:
+                dentro = [(zz, [xx for xx in range(x, x + 32) if (xx - meio[0]) ** 2 + (zz - meio[1]) ** 2 <= raio ** 2]) for zz in range(z, z + 32)]
+                cheio = all(len(f) == 32 for _, f in dentro)
+                limpar = [f'fill ~{x} ~{y} ~{z} ~{x + 31} ~{min(y + 31, alto)} ~{z + 31} minecraft:air' for y in range(MAR + 1, alto + 1, 32)] if cheio else [f'fill ~{f[0]} ~{MAR + 1} ~{zz} ~{f[-1]} ~{alto} ~{zz} minecraft:air' for zz, f in dentro if f]
             # Pilar até o fundo do mar, para a ilha não ficar suspensa.
             if not ceu and max(abs(x + 16 - meio[0]), abs(z + 16 - meio[1])) < raio * .75: limpar.append(f'fill ~{x} ~{OY - 26} ~{z} ~{x + 31} ~{OY - 1} ~{z + 31} minecraft:stone replace minecraft:water')
             funcao(f'{pasta}reino/{k}', limpar + [f'place template minecraft:eldravar/{pasta}{k} ~{x} ~{OY} ~{z}', f'execute if block ~{prova[0]} ~{prova[1]} ~{prova[2]} {prova[3]} run scoreboard players add {CONTA} 1'])
@@ -117,7 +121,7 @@ def ilha(arquivo, titulo, meio, raio, inaugurar, chave='', ceu=None):
     funcao(pasta + 'erguer', [f'kill @e[type=minecraft:marker,tag=eld_centro{suf}]', f'scoreboard players set {CONTA} 0']
         # O mar fica em y=62: a altura do reino é fixa, só importa onde a pessoa está.
         + ['execute align xyz positioned ~0.5 ~ ~0.5 run summon minecraft:marker ~ %d ~ {Tags:["eld_centro%s"]}' % (ceu or 75, suf), f'say Erguendo {titulo}. Leva cerca de um minuto.']
-        + [f'schedule function {NS}:{pasta}tentar/{k} {100 + 6 * k}t' for k in pedacos] + [f'schedule function {NS}:{pasta}conferir {100 + 6 * total}t'])
+        + [f'schedule function {NS}:{pasta}tentar/{k} {100 + passo * k}t' for k in pedacos] + [f'schedule function {NS}:{pasta}conferir {100 + passo * total}t'])
     funcao(pasta + 'conferir', [f'execute if score {CONTA} matches ..{total - 1} run schedule function {NS}:{pasta}conferir 1s', f'execute if score {CONTA} matches {total}.. {CENTRO[8:]} run function {NS}:{pasta}inaugurar'])
     funcao(pasta + 'inaugurar', inaugurar(META) + [f'forceload remove {q}' for q in quadras])
     return total, META, CENTRO

@@ -1,0 +1,1 @@
+{"geometry":"eldravar:chefe_lich","animations":"eldravar:chefe_lich","texture":"eldravar:textures/entity/chefe_lich.png","clip":"idle","yaw_offset":180,"scale":1.0,"transition_ticks":5,"controllers":[{"name":"corpo","transition_ticks":5},{"name":"ataque","transition_ticks":3}]}

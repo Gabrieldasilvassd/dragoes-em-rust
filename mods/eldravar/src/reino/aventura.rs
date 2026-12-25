@@ -4,6 +4,8 @@ use crate::{formas, movimentos};
 use crate::zonas::{self, BOSQUE, CHAO, CHEGADAS_PVP, CORACAO, DUELO, ENFEITES, Enfeite, FORNALHA, GIRO, LOBBY, MASMORRA, MATERIAIS, MONSTROS, Monstro, NIVEL_FINAL, PVP, Premio, RODA, TIPOS, TITULOS, ZONAS};
 use moddedmc_api::{abi::{SOUND_NEUTRAL, heightmap}, effects::ParticleOption, mobs::{AttributeModifiers, AttributeOperation, SpawnEggs}, stacks::{ItemInterpolation, ItemTransforms}};
 
+pub(super) mod torre;
+
 pub(super) struct Extra {
     ovos: SpawnEggs,
     forca: AttributeModifiers,
@@ -49,7 +51,7 @@ fn sorte(n: u64) -> u64 {
     use std::hash::{BuildHasher, Hasher};
     std::hash::RandomState::new().build_hasher().finish() % n
 }
-fn tique_agora() -> u64 {
+pub(super) fn tique_agora() -> u64 {
     TIQUE.load(std::sync::atomic::Ordering::Relaxed)
 }
 fn por_id<T>(world: World<'_>, id: &str, f: impl FnOnce(Entity<'_>) -> T) -> Option<T> {
@@ -130,7 +132,9 @@ pub(super) fn comando(world: World<'_>, q: &Quem<'_>, pos: [f64; 3], raiz: &str,
         ("ir" | "pve", nome) if !nome.is_empty() => entrar(world, q, pos, ZONAS.iter().position(|z| z.chave == nome).ok_or("Áreas: bosque, cripta, fornalha.")?),
         ("pvp", _) => entrar(world, q, pos, PVP),
         ("dungeon", "comecar") => comecar_masmorra(world, q, pos),
-        ("dungeon", _) => entrar(world, q, pos, MASMORRA),
+        ("dungeon", "masmorra") => entrar(world, q, pos, MASMORRA),
+        ("torre", _) => torre::nivel(world, q, pos, args),
+        ("dungeon", _) => torre::comando(world, q, pos, sub, args),
         ("pve", _) => {
             let nivel = nivel_de(world, &q.id);
             let corpo = (BOSQUE..=MASMORRA).map(|i| format!("{}: nível {}{}", ZONAS[i].nome, ZONAS[i].nivel, if nivel < ZONAS[i].nivel { " (fechada para você)" } else { "" })).collect::<Vec<_>>().join("\n");
@@ -316,9 +320,10 @@ fn enfeitar(api: &Api, world: World<'_>, e: Entity<'_>, id: &str, (uso, discreto
 fn acao(api: &Api, autor: Entity<'_>) -> Option<&'static str> {
     tranca(&VESTIDOS).get(&hex(api.mobs.uuid(autor)?)).and_then(|u| u.0[4]).map(|a| a.particula)
 }
-pub(super) fn acertou(world: World<'_>, vitima: Entity<'_>, _: &str, _: f32, dano: f32, _: f32) {
+pub(super) fn acertou(world: World<'_>, vitima: Entity<'_>, tipo: &str, bruto: f32, dano: f32, _: f32) {
     let (Some(api), Some(v), true) = (API.get(), vitima.view(), dano > 0.0) else { return };
     let Some((autor, _)) = moddedmc_api::mob_ai::require().ok().and_then(|a| a.damage_source()) else { return };
+    arvore::acertou(api, world, vitima, autor, tipo, bruto, dano);
     if let Some(qual) = api.entities.with_entity(world, autor, |a| acao(api, a)).flatten() {
         api.efeitos.particles(world, qual, [v.position[0], v.position[1] + 1.0, v.position[2]], [0.3; 3], 0.08, 12);
     }
@@ -330,6 +335,7 @@ pub(super) fn quebrou(q: moddedmc_api::block_output::PlayerBreak<'_>) -> moddedm
     moddedmc_api::block_output::BreakDecision::Pass
 }
 pub(super) fn derrubou(m: &living_death::Death<'_>) {
+    torre::derrubou(m);
     let (Some(api), Some(autor), Some(v)) = (API.get(), m.causing, m.victim.view()) else { return };
     if let Some(qual) = acao(api, autor) {
         for q in movimentos::fogos(40, 0.22) {
@@ -564,6 +570,9 @@ fn encerrar_duelo(world: World<'_>, vence: Option<Id>, perde: &str) {
 // --- dano nas ilhas
 /// `Some(true)` impede o golpe, `Some(false)` deixa passar e `None` devolve às regras comuns dos terrenos.
 pub(super) fn golpe(world: World<'_>, vitima: Player<'_>, g: &DamageSource<'_>) -> Option<bool> {
+    if let Some(impede) = torre::golpe(world, vitima, g) {
+        return Some(impede);
+    }
     let p = vitima.position();
     let zona = zonas::em([p.x, p.y, p.z]).filter(|_| world.dimension_id() == Some(SUPERFICIE))?;
     let tipo = g.damage_type.trim_start_matches("minecraft:");
@@ -647,7 +656,10 @@ fn monstros_em(api: &Api, world: World<'_>, zona: usize, f: impl Fn(Entity<'_>))
         .filter(|n| api.entities.with_entity(world, *n, |e| { let m = evento::valor(e.type_id()) > 0 && api.mobs.kind(e).is_none(); if m { f(e); } m }) == Some(true)).count()
 }
 /// Nasce um monstro com nome, vida e ataque próprios. O ovo leva os dados dele.
-fn nascer(world: World<'_>, pos: Pos, (tipo, nome, vida, ataque): Monstro, tamanho: f64) -> bool {
+fn nascer(world: World<'_>, pos: Pos, m: Monstro, tamanho: f64) -> bool {
+    nascer_com(world, pos, m, tamanho, Vec::new())
+}
+fn nascer_com(world: World<'_>, pos: Pos, (tipo, nome, vida, ataque): Monstro, tamanho: f64, mais: Vec<(&'static str, Value)>) -> bool {
     let texto = |t: &str| Value::String(t.into());
     let mapa = |v: Vec<(&str, Value)>| Value::Compound(v.into_iter().map(|(k, v)| (k.to_string(), v)).collect());
     let forca = |id: &str, base: f64| mapa(vec![("id", texto(id)), ("base", Value::Double(base))]);
@@ -656,6 +668,7 @@ fn nascer(world: World<'_>, pos: Pos, (tipo, nome, vida, ataque): Monstro, taman
         ("CustomName", mapa(vec![("text", texto(nome)), ("color", texto(if tamanho > 1.0 { "dark_red" } else { "red" }))])),
         ("attributes", Value::List(vec![forca("minecraft:max_health", vida.into()), forca("minecraft:attack_damage", ataque.into()), forca("minecraft:follow_range", 32.0), forca("minecraft:scale", tamanho)])),
     ];
+    corpo.extend(mais);
     if tipo == "magma_cube" {
         corpo.push(("Size", Value::Int(1)));
     }
@@ -685,7 +698,7 @@ fn povoar(api: &Api, world: World<'_>, zona: usize, gente: &[[f64; 3]]) {
 const ONDAS: usize = 6;
 fn comecar_masmorra(world: World<'_>, q: &Quem<'_>, pos: [f64; 3]) -> Res {
     if zonas::em(pos) != Some(MASMORRA) {
-        return Err("Vá até a masmorra com /dungeon e toque a pedra no centro do salão.".into());
+        return Err("Vá até a masmorra com /dungeon masmorra e toque a pedra no centro do salão.".into());
     }
     if nivel_de(world, &q.id) < ZONAS[MASMORRA].nivel {
         return Err(format!("A masmorra pede o nível {}.", ZONAS[MASMORRA].nivel));
@@ -820,6 +833,9 @@ fn outra_luz(antes: Option<Pos>) -> Pos {
 }
 /// Clique numa lâmpada do jogo. Verdadeiro consome o clique.
 pub(super) fn clicar(c: &PreUseRay<'_>, p: Pos) -> bool {
+    if torre::clicar(c, p) {
+        return true;
+    }
     let canto = no_lobby(-57, 1, -58);
     if p.z != canto.z || !(0..5).contains(&(p.x - canto.x)) || !(0..5).contains(&(p.y - canto.y)) || c.world.dimension_id() != Some(SUPERFICIE) {
         return false;
@@ -1025,6 +1041,13 @@ pub(super) fn guia(world: World<'_>, q: &Quem<'_>) -> Res {
     mudar_dando(world, q.corpo, &fastnbt::to_bytes(&livro).map_err(|e| e.to_string())?, |d| { d.conta(&q.id).guia = true; Ok("Aqui está o Guia do Operador.".into()) })
 }
 
+/// O desenho é o mapa 900 do mundo, feito por `ferramentas/mapa.py`; o jogo marca nele onde a pessoa está.
+pub(super) fn mapa(world: World<'_>, q: &Quem<'_>) -> Res {
+    let nome = Value::Compound(HashMap::from([("text".to_string(), Value::String("Mapa de Eldravar".into())), ("color".to_string(), Value::String("gold".into())), ("italic".to_string(), Value::Byte(0))]));
+    let folha = HashMap::from([("id", Value::String("minecraft:filled_map".into())), ("count", Value::Int(1)), ("components", Value::Compound(HashMap::from([("minecraft:map_id".to_string(), Value::Int(900)), ("minecraft:custom_name".to_string(), nome)])))]);
+    mudar_dando(world, q.corpo, &fastnbt::to_bytes(&folha).map_err(|e| e.to_string())?, |d| { d.conta(&q.id).mapa = true; Ok("Segure o Mapa de Eldravar: a seta branca é você. Se perder, use /mapa.".into()) })
+}
+
 // --- o relógio
 pub(super) fn tique(world: World<'_>, tick: u64) {
     let Some(api) = API.get() else { return };
@@ -1032,7 +1055,7 @@ pub(super) fn tique(world: World<'_>, tick: u64) {
         return;
     }
     let mut gente: [Vec<(Id, [f64; 3])>; 7] = Default::default();
-    let (mut tempos, mut livros, mut presentes) = (Vec::new(), Vec::new(), BTreeSet::new());
+    let (mut tempos, mut livros, mut viajantes, mut presentes) = (Vec::new(), Vec::new(), Vec::new(), BTreeSet::new());
     for n in api.entities.players(world) {
         api.entities.with_entity(world, n, |e| {
             let (Some(id), Some(v)) = (api.mobs.uuid(e).map(hex), e.view()) else { return };
@@ -1042,6 +1065,7 @@ pub(super) fn tique(world: World<'_>, tick: u64) {
                 if e.as_player().and_then(|p| p.permission_level()).is_some_and(|n| n >= 2) && ver(world, |d| d.contas.get(&id).is_some_and(|c| !c.guia)) == Ok(true) {
                     livros.push(n);
                 }
+                viajantes.push(n);
             }
             let acabou = tranca(&PROVAS).get(&id).filter(|p| p.1 <= tick).map(|p| p.0);
             if let Some(a) = acabou {
@@ -1080,6 +1104,12 @@ pub(super) fn tique(world: World<'_>, tick: u64) {
         }
         fica
     });
+    for n in viajantes {
+        api.entities.with_entity(world, n, |e| if let (Some(player), Some(uuid), Some(v)) = (e.as_player(), api.mobs.uuid(e), e.view()) {
+            // Inventário cheio não é erro: tenta de novo daqui a pouco, sem avisar.
+            let _ = trilha::cuidar(world, &Quem { player, corpo: e, uuid, id: hex(uuid) }, v.position, tick);
+        });
+    }
     for n in livros {
         api.entities.with_entity(world, n, |e| if let (Some(player), Some(uuid)) = (e.as_player(), api.mobs.uuid(e)) {
             match guia(world, &Quem { player, corpo: e, uuid, id: hex(uuid) }) { Ok(t) | Err(t) => player.send_message(&t) }
@@ -1095,6 +1125,7 @@ pub(super) fn tique(world: World<'_>, tick: u64) {
             anunciar(world, &t);
         }
     }
+    torre::tique(api, world, tick);
     tratar_quedas(world);
     conduzir_duelo(api, world, tick);
     conduzir_chao(api, world, tick);

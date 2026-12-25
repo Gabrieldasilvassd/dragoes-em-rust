@@ -33,12 +33,19 @@ fn texto(t: &str, cor: &str) -> Value {
     Value::Compound(HashMap::from([("text".into(), Value::String(t.into())), ("color".into(), Value::String(cor.into())), ("italic".into(), Value::Byte(0))]))
 }
 /// `visual` é um item do jogo ou, sem os dois-pontos, um ícone da loja.
-fn item(visual: &str, nome: &str, cor: &str, linhas: &[(String, &str)], brilha: bool) -> Option<Vec<u8>> {
+pub(super) fn item(visual: &str, nome: &str, cor: &str, linhas: &[(String, &str)], brilha: bool) -> Option<Vec<u8>> {
+    item_quadro(visual, nome, cor, linhas, brilha, None)
+}
+/// `quadro` escolhe o desenho dentro de um visual animado.
+pub(super) fn item_quadro(visual: &str, nome: &str, cor: &str, linhas: &[(String, &str)], brilha: bool, quadro: Option<f32>) -> Option<Vec<u8>> {
     let mut c = HashMap::from([
         ("minecraft:custom_name".to_string(), texto(nome, cor)),
         ("minecraft:lore".into(), Value::List(linhas.iter().map(|(t, cor)| texto(t, cor)).collect())),
         ("minecraft:enchantment_glint_override".into(), Value::Byte(brilha.into())),
     ]);
+    if let Some(q) = quadro {
+        c.insert("minecraft:custom_model_data".into(), Value::Compound(HashMap::from([("floats".into(), Value::List(vec![Value::Float(q)]))])));
+    }
     let id = if visual.contains(':') { visual } else {
         c.insert("minecraft:item_model".into(), Value::String(format!("eldravar:loja/{visual}")));
         "minecraft:paper"
@@ -48,7 +55,6 @@ fn item(visual: &str, nome: &str, cor: &str, linhas: &[(String, &str)], brilha: 
 
 /// Abre uma aba ou, com `detalhe`, a tela de compra de um efeito.
 pub(super) fn abrir(world: World<'_>, player: &Player<'_>, id: &str, aba: usize, detalhe: Option<usize>) -> Res {
-    let &(telas, tipo) = TELA.get().ok_or("A loja está fechada.")?;
     let (meus, uso, nivel, discreto, saldo) = ver(world, |d| d.contas.get(id).map(|c| (c.enfeites.clone(), [&c.uso[0], &c.uso[1], &c.uso[2], &c.especial, &c.acao].map(Clone::clone), c.evolucao, c.discreto, c.coroas)).unwrap_or_default())?;
     let falta = |e: &Enfeite| if e.preco == 0 { Some("Só sai na Roleta da Sorte".to_string()) } else { (nivel < e.nivel).then(|| format!("Precisa do nível {} (você é {nivel})", e.nivel)) };
     let icone = |n: usize, e: &Enfeite, final_: Option<&str>| {
@@ -95,18 +101,34 @@ pub(super) fn abrir(world: World<'_>, player: &Player<'_>, id: &str, aba: usize,
         casas.insert(53, (Some(ESCONDER + 100 * aba as u64), item(if discreto { "minecraft:ender_pearl" } else { "minecraft:ender_eye" }, if discreto { "Voltar a ver meu rastro e aura" } else { "Não ver meu rastro e aura" }, "white", &[("Os outros continuam vendo.".into(), "gray")], false)));
         format!("Loja de Efeitos: {}", TIPOS[aba].1)
     };
+    tela(world, player, id, &titulo, total, casas)
+}
+
+pub(super) type Casas = BTreeMap<usize, (Option<u64>, Option<Vec<u8>>)>;
+/// Mostra uma tela de baú em que nada sai nem entra: cada casa com número é um botão.
+pub(super) fn tela(world: World<'_>, player: &Player<'_>, id: &str, titulo: &str, total: usize, mut casas: Casas) -> Res {
+    let &(telas, tipo) = TELA.get().ok_or("A tela está fechada.")?;
     let controles: Vec<Control> = casas.iter().filter_map(|(i, (tag, _))| Some(Control { slot: u8::try_from(*i).ok()?, tag: (*tag)? })).collect();
     let acesso = vec![Access { take: false, insert: false }; total];
     let numero = CONTA.fetch_add(1, Ordering::Relaxed);
     tranca(&ABERTA).insert(id.into(), numero);
     let slots = ManagedSlots { world, access: &acesso, controls: &controles, context: id.as_bytes() };
-    if telas.open(player, tipo, numero, &titulo, slots, || Some((0..total).map(|i| casas.remove(&i).and_then(|c| c.1)).collect())) {
+    if telas.open(player, tipo, numero, titulo, slots, || Some((0..total).map(|i| casas.remove(&i).and_then(|c| c.1)).collect())) {
         Ok(String::new())
     } else {
-        Err("Não deu para abrir a loja agora. Tente de novo.".into())
+        Err("Não deu para abrir a tela agora. Tente de novo.".into())
     }
 }
 
+/// Troca o que aparece na tela aberta, sem fechá-la. Falso quando a pessoa já saiu dela.
+pub(super) fn trocar(world: World<'_>, id: &str, total: usize, mut casas: Casas) -> bool {
+    let (Some(&(telas, tipo)), Some(numero)) = (TELA.get(), tranca(&ABERTA).get(id).copied()) else { return false };
+    let pilhas: Vec<_> = (0..total).map(|i| casas.remove(&i).and_then(|c| c.1)).collect();
+    telas.mutate(world, tipo, numero, &vec![Access { take: false, insert: false }; total], &pilhas, || true)
+}
+pub(super) fn fechar(id: &str) {
+    tranca(&ABERTA).remove(id);
+}
 /// O clique vem do cliente: o número só escolhe o pedido, e o comando confere dono, nível e saldo.
 fn clicou(a: Action<'_>) {
     let (grupo, resto) = (a.tag / 1000, usize::try_from(a.tag % 1000).unwrap_or(0));
@@ -124,8 +146,17 @@ fn clicou(a: Action<'_>) {
             }
         };
         let (meu, em_uso) = efeito.map_or((false, false), |e| ver(world, |d| d.contas.get(&id).map(|c| (c.enfeites.contains(e.chave), [&c.uso[0], &c.uso[1], &c.uso[2], &c.especial, &c.acao][e.tipo] == e.chave))).ok().flatten().unwrap_or_default());
+        if let Some(carta) = a.tag.checked_sub(aventura::torre::BOTAO) {
+            pede(&["dungeon", "carta", &(carta + 1).to_string()]);
+            return;
+        }
+        if let Some(ramo) = a.tag.checked_sub(arvore::BOTAO) {
+            if let Some(r) = usize::try_from(ramo / 10).ok().and_then(|n| crate::habilidades::RAMOS.get(n)) { pede(&["habilidades", "melhorar", r.chave]); }
+            let _ = arvore::abrir(world, &a.player, &id);
+            return;
+        }
         match (a.tag, efeito) {
-            (FECHAR, _) => { tranca(&ABERTA).remove(&id); }
+            (FECHAR, _) => fechar(&id),
             (TIRAR_TUDO, _) => { pede(&["efeitos", "tirar"]); ir(0, None); }
             (_, Some(e)) if grupo == VER / 1000 => {
                 if em_uso { pede(&["efeitos", "tirar", TIPOS[e.tipo].0]); } else if meu { pede(&["efeitos", "usar", e.chave]); }

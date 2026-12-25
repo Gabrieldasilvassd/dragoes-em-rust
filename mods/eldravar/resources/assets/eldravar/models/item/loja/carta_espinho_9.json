@@ -1,0 +1,1 @@
+{"gui_light": "front", "textures": {"0": "eldravar:item/loja/carta_espinho", "particle": "eldravar:item/loja/carta_espinho"}, "elements": [{"from": [0, 0, 8], "to": [16, 16, 8], "faces": {"south": {"uv": [0, 0, 16, 16], "texture": "#0"}}}], "display": {"gui": {"scale": [2.5974, 3.5100000000000002, 1]}}}

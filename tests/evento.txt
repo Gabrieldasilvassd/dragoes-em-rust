@@ -58,7 +58,7 @@ cmd evento encerrar
 await 5 Nenhum evento agora
 wait 1
 bot cmd saldo
-await 5 tem 60 coroas
+await 5 tem 65 coroas
 # caçada: só conta inscrito, bicho manso não vale e o mais forte vale 3
 cmd evento iniciar caca 5
 await 5 Grande Ca.ada come.ou
@@ -78,7 +78,7 @@ cmd evento encerrar
 await 5 Grande Ca.*ada: 1.* ana, 4 pontos
 wait 1
 bot cmd saldo
-await 5 tem 120 coroas
+await 5 tem 125 coroas
 # acaba sozinho no horário; dois empatados ganham como primeiros
 cmd evento iniciar caca 1
 await 5 Grande Ca.ada come.ou
@@ -95,7 +95,7 @@ cmd damage @e[tag=z4,limit=1] 100 minecraft:player_attack by beto
 await 66 Fim do evento.*1. \w+, 1 ponto; 1. \w+, 1 ponto
 wait 1
 bot cmd saldo
-await 5 tem 60 coroas
+await 5 tem 65 coroas
 # o resultado e a agenda ficam salvos
 stop
 start
@@ -105,5 +105,5 @@ wait 1
 bot cmd evento
 await 5 ltimo resultado: Grande Ca
 bot cmd saldo
-await 5 tem 180 coroas
+await 5 tem 185 coroas
 stop

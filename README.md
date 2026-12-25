@@ -9,7 +9,7 @@
 <p align="center"><a href="https://github.com/Gabrieldasilvassd/dragoes-em-rust/releases/latest/download/Instalar-Eldravar.exe"><img src="docs/botao-jogar.png" width="460" alt="Baixar e jogar: instalador para Windows"></a></p>
 
 <p align="center">
-<a href="#como-jogar">Como jogar</a> · <a href="#dragões">Dragões</a> · <a href="#o-mundo">O mundo</a> · <a href="#ilhas-do-céu">Ilhas do céu</a> · <a href="#loja-de-efeitos">Loja de efeitos</a> · <a href="#comandos">Comandos</a> · <a href="#o-que-vem-por-aí">O que vem por aí</a>
+<a href="#como-jogar">Como jogar</a> · <a href="#dragões">Dragões</a> · <a href="#o-mundo">O mundo</a> · <a href="#torres-dos-reis">Torres</a> · <a href="#ilhas-do-céu">Ilhas do céu</a> · <a href="#loja-de-efeitos">Loja de efeitos</a> · <a href="#comandos">Comandos</a> · <a href="#o-que-vem-por-aí">O que vem por aí</a>
 </p>
 
 Crie um dragão desde o ovo, voe e lute montado nele. Escolha um reino, monte seu clã, compre sua terra ou suma pelo mapa: **o mundo é aberto e ninguém é obrigado a seguir a história.**
@@ -128,6 +128,27 @@ Castelo, vila, porto, arena, mercado e oito relíquias escondidas numa ilha de 2
 
 Cada um tem cidade murada, castelo com trono, 40 casas, 4 parques e 68 moradores. Você jura lealdade a um só, para sempre, e pessoas do mesmo reino não se ferem.
 
+## Torres dos Reis
+
+<p align="center"><img src="docs/torres.jpg" width="100%" alt="As quatro torres: Sol Caído, Vulkar, Hrimgar e Morwen"></p>
+
+Dez torres estão soltas pelo mundo. Cada uma tem **20 andares**, com inimigos, armadilhas, selos, baús, salas secretas e um chefe por andar. No topo, um rei espera.
+
+<p align="center"><img src="docs/chefes.jpg" width="100%" alt="Os quatro reis: Hrimgar, o Monólito do Sol Caído, Vulkar e Morwen"></p>
+
+Venceu o andar? Três cartas viram na tela e você escolhe uma melhoria para o próximo. Se cair, pode sacrificar um ovo ou um dragão para renascer no andar que quiser, ou recomeçar do primeiro.
+
+<p align="center"><img src="docs/cartas.gif" alt="Cartas de poder em pixel art virando na tela"></p>
+
+<details>
+<summary><b>Mapa do mundo, com os reinos e as torres</b></summary>
+
+<p align="center"><img src="docs/mapa-mundo.png" width="640" alt="Mapa do mundo com os reinos e as torres marcados"></p>
+
+Todo jogador ganha esse mapa ao chegar. Perdeu? Use `/mapa`.
+
+</details>
+
 ## Ilhas do céu
 
 <p align="center"><img src="docs/lobby.jpg" width="100%" alt="Ilha do lobby, com a fonte do dragão no centro, a roleta, os portais e a vila"></p>
@@ -164,15 +185,20 @@ Use `/efeitos` para abrir a loja: **71 efeitos** entre rastros, auras, asas, esp
 | Voltar do lobby ao mundo aberto | `/mundo` |
 | Caçar e evoluir | `/pve` `/dungeon` `/evoluir` |
 | Lutar com outros jogadores | `/duelo` `/pvp` |
+| Escolher onde ficar forte: cura, magia, espada, escudo, arco ou força | `/habilidades` |
+| Rolar para escapar de um golpe | Tecla **V** |
+| Receber o mapa do mundo | `/mapa` |
 | Cuidar do dinheiro | `/saldo` `/pagar` `/mercado` |
 | Ter terra e casa | `/terreno` `/casadragao` |
-| Jogar em grupo | `/cla` `/evento` |
+| Jogar em grupo | `/cla` `/evento` `/disputa` |
 | Seguir a história, se quiser | `/historia` `/missao` |
 | Se divertir e se enfeitar | `/jogo` `/roleta` `/efeitos` |
 
 ## O que vem por aí
 
-- [ ] Disputa entre os reinos
+- [x] Disputa entre os reinos
+- [x] Torres de 20 andares, cartas de poder e esquiva rolando
+- [x] Mapa do mundo e kit de chegada
 - [ ] Chefes pelo mundo
 - [ ] Trovaal aparecendo sozinho na natureza
 
@@ -185,7 +211,7 @@ O que já ficou pronto aparece na aba Atualizações do launcher.
 
 Copie as pastas de `mods` para a pasta `mods` do código do moddedMC e rode `scripts\pack-mod.ps1 -Crate eldravar` e `-Crate trovaal`. A taverna usa itens do mod `farmersdelight`, que já vem no moddedMC. Para erguer o reino, use `/function eldravar:fundar` no centro, de preferência sobre o mar. **O comando substitui uma área de 293 × 299 blocos.**
 
-O reino foi desenhado em `mods/eldravar/arte/reino.py` com o [minecraft-schematic-lab](https://github.com/SimoneRecchia/minecraft-schematic-lab). O `gerar.py` corta o desenho em pedaços que o servidor consegue colocar. Os outros três saem de `reinos.py` e `ilhas.py`, e são erguidos com `/function eldravar:fundar_norvendal`, `fundar_solmar` e `fundar_brasmonte`, a mais de 600 blocos um do outro. O lobby e as ilhas do céu saem de `zonas.py` e `zonas_dados.py`, e sobem todos com `/function eldravar:erguer_zonas`.
+O reino foi desenhado em `mods/eldravar/arte/reino.py` com o [minecraft-schematic-lab](https://github.com/SimoneRecchia/minecraft-schematic-lab). O `gerar.py` corta o desenho em pedaços que o servidor consegue colocar. Os outros três saem de `reinos.py` e `ilhas.py`, e são erguidos com `/function eldravar:fundar_norvendal`, `fundar_solmar` e `fundar_brasmonte`, a mais de 600 blocos um do outro. O lobby e as ilhas do céu saem de `zonas.py` e `zonas_dados.py`, e sobem todos com `/function eldravar:erguer_zonas`. As torres saem de `torres.py` e `torres_dados.py`.
 
 Para montar o seu launcher, coloque `ip:porta` em `launcher/endereco.txt` e rode `launcher/monta.py`.
 
@@ -196,9 +222,11 @@ Para montar o seu launcher, coloque `ip:porta` em `launcher/endereco.txt` e rode
 [LGPL-3.0](LICENSE), menos o arquivo dos movimentos, explicado abaixo. As construções, o código de Eldravar e o Trovaal são originais. O servidor roda sobre o [moddedMC](https://github.com/devmogged/moddedMC-rust).
 
 - Os modelos, texturas e animações dos dragões de fogo, gelo e raio, assim como a arte das espadas, armaduras e materiais deles (incluindo o ícone dos ovos), vêm do [Ice and Fire](https://github.com/AlexModGuy/Ice_and_Fire), de **Alexthe666** e **Raptorfarian**, sob a LGPL-3.0. Foram convertidos para funcionar no moddedMC.
+- Os quatro reis das torres (modelos, animações, sons e o ritmo dos golpes) foram adaptados de [Bosses of Mass Destruction](https://github.com/miyo6032/bosses-of-mass-destruction), LGPL-3.0, na versão mantida por [CERBON](https://github.com/CERBON-MODS/Bosses-of-Mass-Destruction-FORGE).
+- A esquiva é código nosso, inspirada no [Combat Roll](https://github.com/ZsoltMolnarrr/CombatRoll).
 - Os movimentos dos rastros e das auras (`mods/eldravar/src/movimentos.rs`) foram adaptados do plugin [PlayerParticles](https://github.com/Rosewood-Development/PlayerParticles), de **Esophose** (Rosewood Development). Foram reescritos de Java para Rust, com medidas próprias e menos partículas. **Esse arquivo segue a licença do original, [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/):** dê o crédito, não use para ganhar dinheiro e compartilhe do mesmo jeito.
 - O código também conhece seis dragões do mod **Isle of Berk**, usados com permissão dos autores e sem fins comerciais. A arte deles não está neste repositório, então quem compilar daqui verá essas raças sem visual.
 
 O projeto não tem ligação com a Mojang nem com a Microsoft.
 
-*As imagens das ilhas, de Pedralva, de Brasmonte, da casa, do Trovaal, dos efeitos e da loja foram desenhadas fora do jogo, com os modelos e as construções reais.*
+*As imagens das torres, dos reis, das cartas, das ilhas, de Pedralva, de Brasmonte, da casa, do Trovaal, dos efeitos e da loja foram desenhadas fora do jogo, com os modelos e as construções reais.*

@@ -2,7 +2,8 @@
 import shutil
 from PIL import Image
 from base import *
-shutil.rmtree(R, ignore_errors=True)
+# assets/minecraft é a HUD, que sai do hud.py: não apagar.
+for velho in [*R.glob('data'), *R.glob('assets/eldravar')]: shutil.rmtree(velho, ignore_errors=True)
 
 # --- arte 16x16
 def icone(nome, linhas, cores):

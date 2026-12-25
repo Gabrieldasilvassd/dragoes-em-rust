@@ -1,0 +1,113 @@
+# Os quatro reis no andar 5 e no 20, com os blocos de uma torre só: muda o tema registrado.
+mods target/mods/eldravar.mmc target/mods/trovaal.mmc
+start
+wait 1
+reject panicked|Failed to load function|failed to register
+cmd execute positioned 3000 75 3000 run function eldravar:fundar_gelo
+wait 25
+cmd execute positioned 3000 75 3000 run function eldravar:fundar_gelo
+await 120 Pronto: Torre de Hrimgar
+cmd forceload add 2936 2936 3064 3100
+botstart ana
+await 40 \[bot\] joined as ana
+wait 1
+cmd gamemode survival ana
+cmd attribute ana minecraft:max_health base set 1024
+cmd effect give ana minecraft:instant_health 1 20
+cmd op ana
+cmd tp ana 3000.5 67 3088.5
+wait 11
+cmd execute positioned 3000 75 3000 run torre fundar forja
+wait 1
+bot cmd torre nivel 20
+await 5 entrar at. o andar
+wait 1.1
+bot cmd dungeon andar 20
+await 5 Selos: 
+cmd tp ana 2976.5 276 3025.5
+await 6 Selo 1 de 5: onda 1 de 3
+wait 0.5
+cmd kill @e[type=!minecraft:player,type=!minecraft:item_display,x=2975,y=276,z=3024,distance=..40]
+await 8 Selo 1 de 5: onda 2 de 3
+wait 0.5
+cmd kill @e[type=!minecraft:player,type=!minecraft:item_display,x=2975,y=276,z=3024,distance=..40]
+await 8 Selo 1 de 5: onda 3 de 3
+wait 0.5
+cmd kill @e[type=!minecraft:player,type=!minecraft:item_display,x=2975,y=276,z=3024,distance=..40]
+await 8 Selo quebrado! Faltam 4
+cmd tp ana 3032.5 276 2983.5
+await 6 Selo 2 de 5: onda 1 de 3
+wait 0.5
+cmd kill @e[type=!minecraft:player,type=!minecraft:item_display,x=3031,y=276,z=2982,distance=..40]
+await 8 Selo 2 de 5: onda 2 de 3
+wait 0.5
+cmd kill @e[type=!minecraft:player,type=!minecraft:item_display,x=3031,y=276,z=2982,distance=..40]
+await 8 Selo 2 de 5: onda 3 de 3
+wait 0.5
+cmd kill @e[type=!minecraft:player,type=!minecraft:item_display,x=3031,y=276,z=2982,distance=..40]
+await 8 Selo quebrado! Faltam 3
+cmd tp ana 2976.5 276 2976.5
+await 6 Selo 3 de 5: onda 1 de 3
+wait 0.5
+cmd kill @e[type=!minecraft:player,type=!minecraft:item_display,x=2975,y=276,z=2975,distance=..40]
+await 8 Selo 3 de 5: onda 2 de 3
+wait 0.5
+cmd kill @e[type=!minecraft:player,type=!minecraft:item_display,x=2975,y=276,z=2975,distance=..40]
+await 8 Selo 3 de 5: onda 3 de 3
+wait 0.5
+cmd kill @e[type=!minecraft:player,type=!minecraft:item_display,x=2975,y=276,z=2975,distance=..40]
+await 8 Selo quebrado! Faltam 2
+cmd tp ana 3025.5 276 3025.5
+await 6 Selo 4 de 5: onda 1 de 3
+wait 0.5
+cmd kill @e[type=!minecraft:player,type=!minecraft:item_display,x=3024,y=276,z=3024,distance=..40]
+await 8 Selo 4 de 5: onda 2 de 3
+wait 0.5
+cmd kill @e[type=!minecraft:player,type=!minecraft:item_display,x=3024,y=276,z=3024,distance=..40]
+await 8 Selo 4 de 5: onda 3 de 3
+wait 0.5
+cmd kill @e[type=!minecraft:player,type=!minecraft:item_display,x=3024,y=276,z=3024,distance=..40]
+await 8 Selo quebrado! Faltam 1
+cmd tp ana 3004.5 276 2969.5
+await 6 Selo 5 de 5: onda 1 de 3
+wait 0.5
+cmd kill @e[type=!minecraft:player,type=!minecraft:item_display,x=3003,y=276,z=2968,distance=..40]
+await 8 Selo 5 de 5: onda 2 de 3
+wait 0.5
+cmd kill @e[type=!minecraft:player,type=!minecraft:item_display,x=3003,y=276,z=2968,distance=..40]
+await 8 Selo 5 de 5: onda 3 de 3
+wait 0.5
+cmd kill @e[type=!minecraft:player,type=!minecraft:item_display,x=3003,y=276,z=2968,distance=..40]
+await 8 arena no centro est. aberta
+cmd tp ana 3000.5 276 3005.5
+await 5 Vulkar.*acordou
+await-cmd 5 Test passed && execute if entity @e[type=minecraft:item_display,x=3000,y=276,z=3000,distance=..30]
+wait 2.5
+cmd tp ana 2992.5 276 3007.5
+cmd effect give ana minecraft:instant_health 1 20
+wait 2.5
+cmd tp ana 3000.5 276 3007.5
+cmd effect give ana minecraft:instant_health 1 20
+wait 2.5
+cmd tp ana 3008.5 276 3007.5
+cmd effect give ana minecraft:instant_health 1 20
+wait 2.5
+cmd tp ana 2992.5 276 3007.5
+cmd effect give ana minecraft:instant_health 1 20
+wait 2.5
+cmd tp ana 3000.5 276 3007.5
+cmd effect give ana minecraft:instant_health 1 20
+wait 2.5
+cmd tp ana 3008.5 276 3007.5
+cmd effect give ana minecraft:instant_health 1 20
+wait 2.5
+cmd tp ana 2992.5 276 3007.5
+cmd effect give ana minecraft:instant_health 1 20
+wait 2.5
+cmd tp ana 3000.5 276 3007.5
+cmd effect give ana minecraft:instant_health 1 20
+cmd kill @e[type=!minecraft:player,type=!minecraft:item_display,x=3000,y=276,z=3000,distance=..40]
+await 6 chegou ao topo
+await 5 Lend
+await-cmd 5 Test passed && execute unless entity @e[type=minecraft:item_display,x=3000,y=276,z=3000,distance=..30]
+stop

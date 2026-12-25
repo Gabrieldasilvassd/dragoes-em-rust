@@ -1,0 +1,1 @@
+{"gui_light": "front", "textures": {"0": "eldravar:item/loja/carta_maos", "particle": "eldravar:item/loja/carta_maos"}, "elements": [{"from": [0, 0, 8], "to": [16, 16, 8], "faces": {"south": {"uv": [0, 0, 16, 16], "texture": "#0"}}}], "display": {"gui": {"scale": [1.692225, 3.6787500000000004, 1]}}}

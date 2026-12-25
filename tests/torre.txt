@@ -1,0 +1,127 @@
+# Uma torre no mundo aberto: descobrir, selos, chefe, cartas, baús, queda e sacrifício.
+mods target/mods/eldravar.mmc target/mods/trovaal.mmc
+start
+wait 1
+reject panicked|Failed to load function|failed to register
+cmd execute positioned 3000 75 3000 run function eldravar:fundar_gelo
+wait 25
+cmd execute positioned 3000 75 3000 run function eldravar:fundar_gelo
+await 120 Pronto: Torre de Hrimgar
+cmd forceload add 2936 2936 3064 3100
+botstart ana
+await 40 \[bot\] joined as ana
+wait 1
+cmd gamemode survival ana
+cmd attribute ana minecraft:max_health base set 1024
+cmd effect give ana minecraft:instant_health 1 20
+cmd tp ana 3000.5 67 3088.5
+await 8 Voc. descobriu a Torre de Hrimgar
+wait 1
+bot use 3000 67 3077 south
+wait 1
+bot cmd dungeon andar 2
+await 5 entrar at. o andar 1
+wait 1.1
+bot cmd dungeon andar 1
+await 5 Selos: 
+await-cmd 5 Test passed && execute if entity @a[name=ana,x=3000,y=67,z=3049,distance=..5]
+# o andar fechado: selo, porta da arena, escada
+await-cmd 5 Test passed && execute if block 3014 68 3028 minecraft:lapis_block
+await-cmd 5 Test passed && execute if block 2982 67 2991 minecraft:iron_bars
+await-cmd 5 Test passed && execute if block 2996 67 2947 minecraft:iron_bars
+await-cmd 5 Test passed && execute if entity @e[type=!minecraft:player,x=3000,y=67,z=3000,distance=..60,nbt={PersistenceRequired:1b}]
+# baú: rende uma vez por dia
+cmd tp ana 3006.5 67 2966.5
+wait 0.5
+bot use 3006 67 2965 south
+await 5 Ba.*(coroas|Torre|x )
+wait 1.1
+bot use 3006 67 2965 south
+await 5 abriu este ba
+# parede falsa
+cmd tp ana 2979.5 67 2991.5
+wait 0.5
+bot use 2979 68 2989 south
+await 5 passagem secreta
+await-cmd 5 Test passed && execute if block 2979 68 2989 minecraft:air
+cmd tp ana 3015.5 67 3029.5
+await 6 Selo 1 de 3: onda 1 de 2
+wait 0.5
+cmd kill @e[type=!minecraft:player,type=!minecraft:item_display,x=3014,y=67,z=3028,distance=..40]
+await 8 Selo 1 de 3: onda 2 de 2
+wait 0.5
+cmd kill @e[type=!minecraft:player,type=!minecraft:item_display,x=3014,y=67,z=3028,distance=..40]
+await 8 Selo quebrado! Faltam 2
+cmd tp ana 2987.5 67 2973.5
+await 6 Selo 2 de 3: onda 1 de 2
+wait 0.5
+cmd kill @e[type=!minecraft:player,type=!minecraft:item_display,x=2986,y=67,z=2972,distance=..40]
+await 8 Selo 2 de 3: onda 2 de 2
+wait 0.5
+cmd kill @e[type=!minecraft:player,type=!minecraft:item_display,x=2986,y=67,z=2972,distance=..40]
+await 8 Selo quebrado! Faltam 1
+cmd tp ana 2973.5 67 3015.5
+await 6 Selo 3 de 3: onda 1 de 2
+wait 0.5
+cmd kill @e[type=!minecraft:player,type=!minecraft:item_display,x=2972,y=67,z=3014,distance=..40]
+await 8 Selo 3 de 3: onda 2 de 2
+wait 0.5
+cmd kill @e[type=!minecraft:player,type=!minecraft:item_display,x=2972,y=67,z=3014,distance=..40]
+await 8 arena no centro est. aberta
+await-cmd 5 Test passed && execute if block 2982 67 2991 minecraft:air
+cmd tp ana 3000.5 67 3003.5
+await 5 acordou
+wait 4
+cmd kill @e[type=!minecraft:player,type=!minecraft:item_display,x=3000,y=67,z=3000,distance=..30]
+await 5 A escada para o andar 2 est. aberta
+await 5 coroas e 1 ponto de habilidade
+await-cmd 5 Test passed && execute if block 2996 67 2947 minecraft:air
+# as cartas: clique cedo não vale, depois sim
+bot cmd dungeon carta 1
+wait 3
+bot inventory-click 10 left
+await 6 Carta 
+wait 1.1
+bot cmd dungeon carta 1
+await 5 tem carta para escolher
+# andar 2, esquiva e queda
+wait 1.1
+bot cmd dungeon andar 2
+await 5 Selos: 
+await-cmd 5 Test passed && execute if entity @a[name=ana,x=3021,y=78,z=2956,distance=..5]
+bot action eldravar:esquiva pressed
+wait 0.1
+cmd damage ana 5000 minecraft:mob_attack
+wait 0.3
+await-cmd 5 Test passed && execute if entity @a[name=ana,x=3021,y=78,z=2956,distance=..5]
+wait 1
+cmd damage ana 5000 minecraft:mob_attack
+await 5 Voc. caiu no andar 2
+await-cmd 5 Test passed && execute if entity @a[name=ana,x=3000,y=67,z=3081,distance=..5]
+wait 1.1
+bot cmd dungeon andar 1
+wait 1
+await-cmd 5 Test passed && execute if entity @a[name=ana,x=3000,y=67,z=3081,distance=..5]
+# o baú pode ter sorteado um ovo: tira antes, para contar só o do sacrifício
+cmd clear ana trovaal:ovo_gelo
+cmd give ana trovaal:ovo_gelo 2
+wait 1.1
+bot cmd dungeon oferta ovo_gelo
+wait 1.1
+bot cmd dungeon renascer ovo_gelo 9
+await 5 ainda n
+wait 1.1
+bot cmd dungeon renascer ovo_gelo 2
+await 5 sacrif.cio foi aceito
+await-cmd 5 Test passed && execute if entity @a[name=ana,x=3021,y=78,z=2956,distance=..5]
+await-cmd 5 Found 1 matching && clear ana trovaal:ovo_gelo 0
+# desistir volta ao começo
+wait 1.1
+bot cmd dungeon desistir
+await 5 recome.a do andar 1
+await-cmd 5 Test passed && execute if entity @a[name=ana,x=3000,y=67,z=3081,distance=..5]
+wait 1.1
+bot cmd dungeon andar 2
+await 5 entrar at. o andar 1
+# fora da torre a morte é comum, e ninguém quebra a torre
+stop
