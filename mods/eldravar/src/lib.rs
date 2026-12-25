@@ -1,4 +1,5 @@
 //! Eldravar: os itens próprios do servidor. O castelo, os NPCs e a chegada ficam nos dados gerados por `arte/gerar.py`; as regras, em `reino`.
+mod estabulo;
 mod historia;
 mod reino;
 

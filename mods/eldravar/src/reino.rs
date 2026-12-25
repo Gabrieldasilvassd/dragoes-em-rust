@@ -14,7 +14,7 @@ use moddedmc_api::{
     Command, InterfaceUnavailable, Menu, MenuButton, Player, Pos, RegistrationError, Registry,
     commands::{self, Argument, Branch, Commands, Node},
     containers::{self, Containers, NO_FACE},
-    content::{self, Content, ContentEvent, World, WorldExtension},
+    content::{self, BlockUpdate, Content, ContentEvent, UPDATE_CLIENTS, UPDATE_KNOWN_SHAPE, World, WorldExtension},
     entities::{self, DimensionTravel, Entities, Entity},
     interaction::{
         self, ExplosionBlocks, Interaction, InteractionExtension, PlayerBlockAction, PlayerBlockPermission,
@@ -36,6 +36,7 @@ type Res = Result<String, String>;
 
 const MOEDA: &str = "eldravar:coroa";
 const PRECO_TERRENO: u64 = 25;
+const PRECO_ESTABULO: u64 = 60;
 const ESPERA_VIAGEM: u64 = 60;
 const DIA: u64 = 86_400;
 const NIVEL_MAXIMO: u64 = 10;
@@ -414,7 +415,7 @@ pub fn start() -> Result<(), InterfaceUnavailable> {
 }
 
 /// Raiz, descrição e formas de uso. `<x>` é texto, `#x` é número, `!` no início pede operador.
-const COMANDOS: [(&str, &str, &[&str]); 21] = [
+const COMANDOS: [(&str, &str, &[&str]); 22] = [
     ("menu", "Abre o menu de Eldravar", &[""]),
     ("saldo", "Mostra suas coroas guardadas", &[""]),
     ("ricos", "As maiores fortunas", &[""]),
@@ -432,6 +433,7 @@ const COMANDOS: [(&str, &str, &[&str]); 21] = [
     ("vip", "Mostra ou concede VIP", &["", "!dar <jogador> <rank> #dias"]),
     ("cla", "Clãs", &["", "criar <nome>", "convidar <jogador>", "entrar", "sair", "expulsar <jogador>", "depositar #valor", "sacar #valor"]),
     ("terreno", "Proteção de terreno", &["", "comprar", "liberar", "confiar <jogador>", "cla", "!proteger #raio", "!arena #raio"]),
+    ("casadragao", "Constrói uma casa de dragão no seu terreno", &["", "construir"]),
     ("missao", "Missões do dia", &["", "entregar #numero"]),
     ("historia", "A Coroa Partida, a história de Eldravar", &["", "concluir", "diario", "ler #numero"]),
     ("ponto", "Marca um bloco clicável do reino", &["!<acao>"]),
@@ -692,7 +694,7 @@ fn executar(world: World<'_>, quem: Option<&Quem<'_>>, origem: Option<([f64; 3],
     match (raiz, sub) {
         ("menu", _) => {
             let (coroas, rank, cla) = ver(world, |d| (d.contas.get(eu).map_or(0, |c| c.coroas), RANKS[d.nivel(eu)].nome, d.cla_de(eu).unwrap_or("nenhum").to_string()))?;
-            mostrar(q, "Eldravar", format!("Saldo: {coroas} coroas\nRank: {rank}\nClã: {cla}"), &[("Ir para Pedralva", "spawn"), ("Minha casa", "casa"), ("Marcar casa aqui", "marcarcasa"), ("Lugares públicos", "warp"), ("A história", "historia"), ("Missões do dia", "missao"), ("Meu clã", "cla"), ("Mercado", "mercado"), ("Kits", "kit"), ("Meu clã", "cla"), ("Este terreno", "terreno"), ("Guardar moedas", "depositar"), ("Mais ricos", "ricos")].map(|(a, b)| (a.into(), b.into())))
+            mostrar(q, "Eldravar", format!("Saldo: {coroas} coroas\nRank: {rank}\nClã: {cla}"), &[("Ir para Pedralva", "spawn"), ("Minha casa", "casa"), ("Marcar casa aqui", "marcarcasa"), ("Lugares públicos", "warp"), ("A história", "historia"), ("Missões do dia", "missao"), ("Meu clã", "cla"), ("Mercado", "mercado"), ("Kits", "kit"), ("Meu clã", "cla"), ("Este terreno", "terreno"), ("Casa do dragão", "casadragao"), ("Guardar moedas", "depositar"), ("Mais ricos", "ricos")].map(|(a, b)| (a.into(), b.into())))
         }
         ("saldo", _) => ver(world, |d| format!("Você tem {} coroas guardadas.", d.contas.get(eu).map_or(0, |c| c.coroas))),
         ("ricos", _) => ver(world, |d| {
@@ -804,6 +806,8 @@ fn executar(world: World<'_>, quem: Option<&Quem<'_>>, origem: Option<([f64; 3],
             let n = ver(world, |d| d.contas.get(eu).map_or(0, |c| c.coroas))?;
             mostrar(q, "Banco Real", format!("Saldo: {n} coroas"), &[("Guardar tudo", "depositar"), ("Sacar 1", "sacar/1"), ("Sacar 10", "sacar/10"), ("Sacar 64", "sacar/64")].map(|(a, b)| (a.into(), b.into())))
         }
+        ("casadragao", "construir") => construir_estabulo(world, q, dim, pos, olhar[0]),
+        ("casadragao", _) => mostrar(q, "Casa do dragão", format!("Um estábulo de 11 por 11 com ninho, cocho e água. No ninho, ovos chocam 5 vezes mais rápido e o dragão descansa e come sozinho.\n\nFique no seu terreno, de frente para um lugar plano e livre. Custa {PRECO_ESTABULO} coroas."), &[("Construir à minha frente".into(), "casadragao/construir".into())]),
         ("missao", "entregar") => {
             let n = usize::try_from(numero(args, 2)?).unwrap_or(0) - 1;
             let hoje = agora() / DIA;
@@ -1237,6 +1241,55 @@ fn tique(world: World<'_>, tick: u64, _: &[ContentEvent]) {
             })
             .unwrap_or(false)
     });
+}
+
+/// Levanta a casa à frente do jogador. Confere tudo antes de cobrar e nunca troca bloco de ninguém.
+fn construir_estabulo(world: World<'_>, q: &Quem<'_>, dim: &str, pos: [f64; 3], giro: f32) -> Res {
+    use crate::estabulo::{ALTO, FUNDO, LARGO, livre, planta};
+    let api = API.get().ok_or("Indisponível.")?;
+    let eu = q.id.as_str();
+    #[allow(clippy::cast_possible_truncation)]
+    let ([x, y, z], quarto) = ([pos[0], pos[1] + 0.2, pos[2]].map(|c| c.floor() as i32), // caminho de terra é um pouco mais baixo que o bloco
+        (giro / 90.0).round().rem_euclid(4.0) as i32);
+    let (fx, fz) = [(0, 1), (-1, 0), (0, -1), (1, 0)][usize::try_from(quarto).unwrap_or(0) % 4];
+    let nome = |(x, z)| match (x, z) { (0, 1) => "south", (-1, 0) => "west", (0, -1) => "north", _ => "east" };
+    // Para quem olha para a frente (fx, fz), o lado positivo é a direita: (-fz, fx).
+    let mut obra = Vec::new();
+    for u in -LARGO..=LARGO {
+        for v in 0..=FUNDO {
+            for h in 0..=ALTO {
+                let d = v + 2;
+                let onde = Pos { x: x + fx * d - fz * u, y: y - 1 + h, z: z + fz * d + fx * u };
+                let s = -u.signum();
+                let bloco = planta(u, v, h).replace("{dentro}", nome((-fz * s, fx * s))).replace("{lado}", if fx == 0 { "x" } else { "z" });
+                obra.push((onde, h, api.content.state(&bloco).ok_or("A casa de dragão não está disponível agora.")?));
+            }
+        }
+    }
+    let chunks: BTreeSet<String> = obra.iter().map(|(o, ..)| chunk(dim, o.x, o.z)).collect();
+    if !ver(world, |d| chunks.iter().all(|k| d.terrenos.get(k).is_some_and(|t| t.dono.is_some()) && d.pode(k, eu, true)))? {
+        return Err("A casa inteira precisa caber em terreno seu. Ela tem 11 por 11 e começa 2 blocos à sua frente. Use /terreno comprar em cada quadrado.".into());
+    }
+    let lugares: Vec<Pos> = obra.iter().map(|o| o.0).collect();
+    let mut antes = vec![0; lugares.len()];
+    if !world.read(&lugares, &mut antes) {
+        return Err("Chegue mais perto do lugar.".into());
+    }
+    let mut nomes: HashMap<u32, String> = HashMap::new();
+    for ((onde, h, _), s) in obra.iter().zip(&antes) {
+        let b = nomes.entry(*s).or_insert_with(|| api.content.describe_state(*s).unwrap_or_default());
+        let serve = if *h == 0 { !b.is_empty() && !b.contains("bedrock") && !usavel(world, *onde) } else { livre(b) };
+        if !serve {
+            return Err(format!("O lugar precisa estar plano e livre. Tem {} em {} {} {}.", b.split('[').next().unwrap_or("algo").trim_start_matches("minecraft:"), onde.x, onde.y, onde.z));
+        }
+    }
+    mudar(world, |d| d.debitar(eu, PRECO_ESTABULO))?;
+    let trocas: Vec<BlockUpdate> = obra.iter().map(|(position, _, state)| BlockUpdate { position: *position, state: *state, flags: UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE }).collect();
+    if world.write(&trocas) == 0 {
+        mudar(world, |d| d.creditar(eu, PRECO_ESTABULO))?;
+        return Err("Não consegui construir aqui. Suas coroas voltaram.".into());
+    }
+    Ok(format!("Casa pronta por {PRECO_ESTABULO} coroas! Ponha a comida do dragão nos barris e o ovo em cima do ninho. Clique no ninho para ver como todos estão."))
 }
 
 fn permitido(world: World<'_>, quem: Entity<'_>, x: i32, z: i32, mexer: bool) -> bool {

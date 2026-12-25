@@ -1,0 +1,100 @@
+# Casa do dragao: so em terreno seu e livre, ovo choca no ninho, dragao come do cocho e descansa.
+mods target/mods/eldravar.mmc target/mods/trovaal.mmc
+start
+wait 1
+reject panicked
+cmd forceload add 960 960 1090 1090
+cmd gamerule minecraft:spawn_mobs false
+await-cmd 40 Successfully filled|filled && fill 1010 99 1010 1050 99 1050 minecraft:grass_block
+await-cmd 10 Successfully filled|filled && fill 1010 100 1010 1050 112 1050 minecraft:air
+cmd fill 1026 100 1027 1038 100 1037 minecraft:short_grass
+botstart ana
+await 40 \[bot\] joined as ana
+wait 1
+cmd gamemode survival ana
+cmd tp ana 1032.5 100 1025.5 0 0
+cmd give ana eldravar:coroa 80
+wait 1
+bot look 0 0
+bot cmd depositar
+await 5 Saldo: 100
+# sem terreno nao constroi nem cobra
+bot cmd casadragao construir
+await 5 precisa caber em terreno seu
+bot cmd terreno comprar
+await 5 Terreno comprado
+# um bau no caminho: nao constroi, nao cobra, nao apaga
+cmd setblock 1034 100 1033 minecraft:chest
+wait 1
+bot cmd casadragao construir
+await 5 precisa estar plano e livre. Tem chest em 1034 100 1033
+await-cmd 5 Test passed && execute if block 1034 100 1033 minecraft:chest
+bot cmd saldo
+await 5 tem 75 coroas
+cmd setblock 1034 100 1033 minecraft:air
+wait 1
+bot cmd casadragao construir
+await 5 Casa pronta por 60 coroas
+await-cmd 5 Test passed && execute if block 1032 99 1033 trovaal:ninho
+await-cmd 5 Test passed && execute if block 1035 100 1036 minecraft:barrel
+await-cmd 5 Test passed && execute if block 1032 102 1027 minecraft:air
+await-cmd 5 Test passed && execute if block 1027 105 1030 minecraft:dark_oak_stairs[facing=east]
+await-cmd 5 Test passed && execute if block 1037 105 1030 minecraft:dark_oak_stairs[facing=west]
+bot cmd saldo
+await 5 tem 15 coroas
+# por cima de casa pronta nao
+bot cmd casadragao construir
+await 5 precisa estar plano e livre
+# ovo em cima do ninho: 900 segundos viram 180
+cmd tp ana 1032.5 100 1031.5 0 60
+cmd item replace entity ana weapon.mainhand with trovaal:ovo_fogo
+wait 1
+bot use 1032 99 1033 up
+wait 1
+cmd trovaal tempo 100
+wait 0.5
+cmd trovaal lista
+await 5 fogo .*choco=(350|375|400) .*casa=true
+cmd item replace entity ana weapon.mainhand with minecraft:air
+wait 0.5
+bot use 1032 99 1033 up
+await 5 Ovo de Drag.* abre em 2 min
+cmd trovaal tempo 100
+wait 1
+cmd trovaal lista
+await 5 fogo .*domado=true .*fase=Filhote .*casa=true
+# cocho: cinco bifes e uma pedra; com fome ele come um por vez e deixa a pedra
+cmd item replace block 1035 100 1036 container.0 with minecraft:stone 3
+cmd item replace block 1035 100 1036 container.1 with minecraft:cooked_beef 5
+cmd data get block 1035 100 1036 Items
+await 5 cooked_beef
+wait 6
+cmd trovaal lista
+await 5 fogo .*fome=(9[0-9])
+cmd data get block 1035 100 1036 Items
+await 5 (count: 4.*cooked_beef|cooked_beef.*count: 4)
+bot use 1032 99 1033 up
+await 5 Drag.* de Fogo n.*vel \d+: vida .*comida 9\d%
+# sem barril cheio ninguem come do nada
+cmd item replace block 1035 100 1036 container.1 with minecraft:air
+cmd trovaal tempo 3600
+wait 6
+cmd trovaal lista
+await 5 fogo .*fome=5\d
+# quebrar o ninho desfaz a casa e devolve o ninho
+cmd item replace entity ana weapon.mainhand with minecraft:diamond_hoe
+wait 0.5
+bot dig start 1032 99 1033 up
+wait 2
+bot dig finish
+await-cmd 3 trovaal:ninho && data get entity @e[type=minecraft:item,x=1032,y=100,z=1033,distance=..4,limit=1] Item
+wait 6
+cmd trovaal lista
+await 5 fogo .*casa=false
+await-cmd 5 Test passed && execute if block 1032 99 1033 minecraft:air
+stop
+start
+wait 2
+await-cmd 20 Test passed && execute if block 1035 100 1036 minecraft:barrel
+await-cmd 20 stone && data get block 1035 100 1036 Items
+stop

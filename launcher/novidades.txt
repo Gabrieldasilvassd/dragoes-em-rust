@@ -1,5 +1,5 @@
--||Casa do dragão|Um lugar seu para cuidar, alimentar e chocar ovos.
 -||Eventos da semana|Desafios com hora marcada e prêmios.
++|24/12|Casa do dragão|Use /casadragao no seu terreno. No ninho o ovo choca 5 vezes mais rápido e o dragão come sozinho dos barris.
 +|24/12|Combate aéreo|Montado, aperte R: fogo queima, gelo freia e raio atordoa. Dragões selvagens revidam.
 +|24/12|Jogador com animações|Andar, correr e pular com braços e pernas que dobram.
 +|24/12|A Coroa Partida|A história de Eldravar em 10 capítulos, para seguir se quiser. Use /historia.

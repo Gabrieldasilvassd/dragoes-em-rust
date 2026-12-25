@@ -18,14 +18,14 @@ cmd dragao gelo 1025 100 1037
 await 5 gelo: criado
 wait 1
 cmd trovaal lista
-await 5 domado=false .*vida=80 luta=calma pos=\S+,100\.\d
+await 5 domado=false .*vida=80 luta=calma casa=\S+ pos=\S+,100\.\d
 cmd damage @e[type=minecraft:ravager,limit=1] 6 minecraft:player_attack by ana
 wait 1
 cmd trovaal lista
 await 5 luta=raiva
 await-cmd 12 has the following entity data: ([0-9]|1[0-6])(\.\d+)?f && data get entity ana Health
 cmd trovaal lista
-await 5 luta=raiva pos=\S+,10[3-9]\.\d
+await 5 luta=raiva casa=\S+ pos=\S+,10[3-9]\.\d
 cmd gamemode creative ana
 cmd tp ana 960.5 100 960.5
 wait 1
@@ -33,5 +33,5 @@ cmd trovaal lista
 await 5 luta=calma
 wait 5
 cmd trovaal lista
-await 5 luta=calma pos=\S+,100\.\d
+await 5 luta=calma casa=\S+ pos=\S+,100\.\d
 stop

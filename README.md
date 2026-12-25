@@ -111,6 +111,14 @@ Além do Trovaal, há dragões de fogo, gelo e raio em 12 cores.
 | Casal | Um macho e uma fêmea bem cuidados deixam um ovo |
 | Forja | Sangue e escamas viram espadas e armaduras de fogo, gelo ou raio |
 
+### Casa do dragão
+
+![Casa do dragão, por fora e por dentro](docs/casa-dragao.png)
+
+*Desenho feito a partir da planta da casa, com as texturas do jogo.*
+
+`/casadragao` levanta um estábulo de 11 por 11 no seu terreno por 60 coroas. O **ninho** também pode ser fabricado com feno, couro e fogueira. Perto dele o ovo choca 5 vezes mais rápido, e o dragão se cura mais, sente menos fome e come sozinho a comida que você deixar nos barris. Clique no ninho para ver como todos estão.
+
 ## Trovaal, o dragão de tempestade
 
 <p align="center"><img src="docs/poses.png" alt="Trovaal parado, voando e deitado"></p>
@@ -143,7 +151,7 @@ Além do Trovaal, há dragões de fogo, gelo e raio em 12 cores.
 - [x] História em capítulos, opcional
 - [x] Objetivos e níveis para guildas
 - [x] Combate aéreo
-- [ ] Casa do dragão
+- [x] Casa do dragão
 - [ ] Disputa entre os reinos
 
 ## Compilar

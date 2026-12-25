@@ -137,7 +137,7 @@ wait 0.5
 bot action trovaal:raio pressed
 wait 1.5
 cmd trovaal lista
-await 5 raio .*luta=lento pos=\S+,1[01]\d\.\d
+await 5 raio .*luta=lento casa=\S+ pos=\S+,1[01]\d\.\d
 # mesmo cla: nada de fogo amigo
 wait 4
 cmd effect give @a minecraft:instant_health 1 5
@@ -181,7 +181,7 @@ wait 0.5
 bot action trovaal:raio pressed
 wait 0.4
 cmd trovaal lista
-await 5 gelo .*sentado=true montado=false .*luta=calma pos=1025\.\d,100\.\d,1012\.\d
+await 5 gelo .*sentado=true montado=false .*luta=calma casa=\S+ pos=1025\.\d,100\.\d,1012\.\d
 wait 1.5
 bot action trovaal:raio pressed
 await 5 ainda est.* carregando

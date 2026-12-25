@@ -129,9 +129,9 @@ impl Estado {
     }
 
     /// Passa o tempo e diz se o ovo abriu agora. Sem o dono por perto, o dragão não sente falta de nada.
-    pub fn viver(&mut self, segundos: u32, com_dono: bool, calor: bool) -> bool {
+    pub fn viver(&mut self, segundos: u32, com_dono: bool, calor: u32, em_casa: bool) -> bool {
         if self.choco > 0 {
-            let passou = u16::try_from(segundos * if calor { 3 } else { 1 }).unwrap_or(u16::MAX);
+            let passou = u16::try_from(segundos.saturating_mul(calor)).unwrap_or(u16::MAX);
             self.choco = self.choco.saturating_sub(passou);
             return self.choco == 0;
         }
@@ -141,12 +141,12 @@ impl Estado {
         let antes = self.idade;
         self.idade = antes.saturating_add(segundos);
         let vezes = |cada: u32| u8::try_from(self.idade / cada - antes / cada).unwrap_or(u8::MAX);
-        let (fome, humor, aula) = (vezes(45), vezes(60), vezes(15));
+        let (fome, humor, aula) = (vezes(if em_casa { 90 } else { 45 }), vezes(if em_casa { 30 } else { 60 }), vezes(15));
         if self.fome >= 40 && self.humor >= 40 {
             self.ganhar(5 * u16::from(aula));
         }
         self.fome = self.fome.saturating_sub(fome);
-        self.humor = self.humor.saturating_sub(humor);
+        self.humor = if em_casa { self.humor.saturating_add(humor).min(100) } else { self.humor.saturating_sub(humor) };
         false
     }
 
@@ -218,15 +218,19 @@ fn domar_salvar_e_ler() {
 fn do_ovo_ao_anciao() {
     let mut e = Estado::ovo(Some([1; 16]), Some(2), CHOCO);
     assert_eq!(e.fase(), Fase::Ovo);
-    assert!(!e.viver(60, true, false) && !e.viver(200, true, true));
-    assert!(e.viver(100, true, true) && !e.viver(5, true, true)); // 60 + 600 + 300 passam de 900, e só nasce uma vez
+    assert!(!e.viver(60, true, 1, false) && !e.viver(200, true, 3, false));
+    assert!(e.viver(100, true, 3, false) && !e.viver(5, true, 3, false)); // 60 + 600 + 300 passam de 900, e só nasce uma vez
     assert_eq!((e.fase(), e.nivel()), (Fase::Filhote, 1));
     assert!(e.escala() < 0.31 && !e.pode_criar());
     let fome = e.fome;
-    e.viver(3600, false, false);
+    e.viver(3600, false, 1, false);
     assert_eq!(e.fome, fome, "sem o dono, o tempo não pesa");
+    let (mut dentro, mut fora) = (e.clone(), e.clone());
+    dentro.viver(900, true, 5, true);
+    fora.viver(900, true, 1, false);
+    assert!(dentro.fome == fome - 10 && fora.fome == fome - 20 && dentro.humor > fora.humor, "em casa cansa menos");
     for _ in 0..2000 {
-        e.viver(15, true, false);
+        e.viver(15, true, 1, false);
         if e.fome < 60 {
             e.alimentar([1; 16]);
         }
@@ -236,7 +240,7 @@ fn do_ovo_ao_anciao() {
     }
     assert_eq!((e.fase(), e.nivel()), (Fase::Anciao, 30));
     assert!(e.pode_criar() && (e.forca() - 1.8).abs() < 0.01);
-    (0..500).for_each(|_| _ = e.viver(60, true, false));
+    (0..500).for_each(|_| _ = e.viver(60, true, 1, false));
     assert!(e.faminto() && !e.pode_criar(), "abandonado passa fome, mas não morre");
     assert!((0..=255).all(|s| herdar(1, 2, 4, s) < 4));
 }

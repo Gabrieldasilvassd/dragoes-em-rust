@@ -1,4 +1,5 @@
 //! Dragões de Eldravar: domam com comida, voam com o dono e atacam. As raças ficam em `racas.rs`.
+mod casa;
 mod estado;
 mod forja;
 mod luta;
@@ -28,6 +29,9 @@ use moddedmc_api::{
     tick_count,
 };
 
+/// Quantas vezes mais rápido o ovo choca perto do fogo e no ninho.
+const CALOR_FOGO: u32 = 3;
+const CALOR_NINHO: u32 = 5;
 const RIG_OVO: &str = "trovaal:rig_ovo";
 /// Um dragão selvagem só aparece longe de outro, para não lotar o mundo.
 const DISTANCIA_ENTRE_SELVAGENS: f64 = 160.0;
@@ -69,6 +73,7 @@ struct Vivo {
     mira: [f64; 3],
     lento_ate: u64,
     tonto_ate: u64,
+    casa: Option<casa::Casa>,
 }
 static VIVOS: LazyLock<Mutex<HashMap<i32, Vivo>>> = LazyLock::new(Mutex::default);
 
@@ -131,6 +136,8 @@ impl Mod for Trovaal {
         effects.require_mob_sounds()?;
         let ai = mob_ai::require()?;
         ai.require_extension(MobAiExtension::Combat)?;
+        content::require()?.require_block_material()?;
+        moddedmc_api::containers::require()?;
         let interaction = interaction::require()?;
         interaction.require_extension(InteractionExtension::MobUse)?;
         interaction.require_extension(InteractionExtension::BlockUse)?;
@@ -189,6 +196,7 @@ impl Mod for Trovaal {
         api.items.add_item(reg, &Item { id: RIG_OVO, model: "trovaal:item/ovo_trovaal", display_name: "Ovo", carrier: "minecraft:paper" })?;
         forja::registrar(reg, api.items, items::require_defaults().map_err(|_| falha)?)?;
         api.interaction.on_use_on_block(reg, por_ovo)?;
+        casa::registrar(reg, api)?;
         let todas = ACTION_PRESSED | ACTION_HELD | ACTION_RELEASED;
         api.actions.add(reg, "trovaal:raio", "key.trovaal.raio", "key.keyboard.r", ACTION_PRESSED, tecla)?;
         api.actions.add(reg, "trovaal:descer", "key.trovaal.descer", "key.keyboard.left.alt", todas, tecla)?;
@@ -239,7 +247,7 @@ impl Mod for Trovaal {
                     api.entities.with_entity(world, id, |mob| {
                         let (e, r) = (estado(api, mob), raca(api, mob));
                         let p = mob.view().map_or([0.0; 3], |v| v.position);
-                        format!("#{id} {} cor={} confianca={} domado={} sela={} sentado={} montado={} fase={} nivel={} fome={} humor={} sexo={} choco={} vida={:.0} luta={} pos={:.1},{:.1},{:.1}", r.map_or("?", |r| r.nome), r.map_or("", |r| cor(api, mob, r, &e)), e.confianca, e.domado(), e.sela, e.sentado, !api.mobs.passengers(mob).is_empty(), e.fase().nome(), e.nivel(), e.fome, e.humor, if femea(api, mob) { 'F' } else { 'M' }, e.choco, api.mobs.health(mob).map_or(0.0, |v| v.0), luta::situacao(mob.id()), p[0], p[1], p[2])
+                        format!("#{id} {} cor={} confianca={} domado={} sela={} sentado={} montado={} fase={} nivel={} fome={} humor={} sexo={} choco={} vida={:.0} luta={} casa={} pos={:.1},{:.1},{:.1}", r.map_or("?", |r| r.nome), r.map_or("", |r| cor(api, mob, r, &e)), e.confianca, e.domado(), e.sela, e.sentado, !api.mobs.passengers(mob).is_empty(), e.fase().nome(), e.nivel(), e.fome, e.humor, if femea(api, mob) { 'F' } else { 'M' }, e.choco, api.mobs.health(mob).map_or(0.0, |v| v.0), luta::situacao(mob.id()), vivos().get(&mob.id()).is_some_and(|v| v.casa.is_some()), p[0], p[1], p[2])
                     })
                 })
                 .collect();
@@ -332,7 +340,7 @@ fn por_ovo(uso: &mut UseOnBlock<'_>) -> UseResult {
     if !uso.creative {
         uso.stack.shrink(1);
     }
-    api.mobs.message(player, "Fique por perto. Fogo, lava ou lanternas ao lado chocam três vezes mais rápido", true);
+    api.mobs.message(player, "Fogo ou lanterna ao lado chocam 3 vezes mais rápido; o ninho de dragão, 5 vezes", true);
     UseResult::Success
 }
 
@@ -601,8 +609,23 @@ fn envelhecer(api: &Api, world: World<'_>, mob: Entity<'_>, segundos: u32) {
     let antes = e.clone();
     let Some(v) = mob.view() else { return };
     let com_dono = e.dono.is_some_and(|d| api.mobs.by_uuid(world, &d).is_some());
-    let calor = e.choco > 0 && aquecido(api, world, v.position);
-    if e.viver(segundos, com_dono, calor) {
+    let casa = casa::achar(api, world, v.position);
+    let calor = match (&casa, e.choco) {
+        (Some(_), _) => CALOR_NINHO,
+        (None, 1..) if aquecido(api, world, v.position) => CALOR_FOGO,
+        _ => 1,
+    };
+    let nova = {
+        let mut todos = vivos();
+        let vivo = todos.entry(mob.id()).or_default();
+        let chegou = vivo.casa.is_none() && casa.is_some() && vivo.nivel != 0;
+        vivo.casa.clone_from(&casa);
+        chegou
+    };
+    if nova && com_dono && e.domado() && e.choco == 0 {
+        avisar_dono(api, world, &e, "§6Seu dragão está em casa: descansa, se cura mais rápido e come dos barris perto do ninho.");
+    }
+    if e.viver(segundos, com_dono, calor, casa.is_some()) {
         if e.dono.is_none() {
             e = Estado { xp: 0, ..Estado::default() }; // ovo sem dono vira filhote selvagem
         }
@@ -611,10 +634,13 @@ fn envelhecer(api: &Api, world: World<'_>, mob: Entity<'_>, segundos: u32) {
         avisar_dono(api, world, &e, "§6O ovo abriu! Seu filhote de dragão nasceu. Cuide bem: comida, escova e carinho.");
     }
     if e.fome >= 60 && e.choco == 0 && e.domado() {
-        api.mobs.heal(mob, 1.0);
+        api.mobs.heal(mob, if casa.is_some() { 3.0 } else { 1.0 });
     }
     if e != antes {
         api.mobs.set_state(mob, &e.gravar());
+    }
+    if let (Some(casa), Some(r)) = (&casa, raca(api, mob)) {
+        casa::comer(api, world, mob, r, casa);
     }
 }
 
@@ -712,7 +738,10 @@ fn passear(api: &Api, world: World<'_>, mob: Entity<'_>, e: &Estado, aqui: [f64;
     }
     let sorteio = |n| mob.world_random_int(n).unwrap_or(0);
     if !api.ai.navigating(mob) && sorteio(6) == 0 {
-        let alvo = [aqui[0] + f64::from(sorteio(21) - 10), aqui[1], aqui[2] + f64::from(sorteio(21) - 10)];
+        // Sem o dono por perto, quem tem casa não se afasta dela.
+        let ninho = vivos().get(&mob.id()).and_then(|v| v.casa.as_ref().map(|c| c.ninho)).filter(|_| e.domado());
+        let (meio, raio) = ninho.map_or((aqui, 10), |n| ([f64::from(n.x) + 0.5, aqui[1], f64::from(n.z) + 0.5], 3));
+        let alvo = [meio[0] + f64::from(sorteio(2 * raio + 1) - raio), meio[1], meio[2] + f64::from(sorteio(2 * raio + 1) - raio)];
         api.ai.walk_to(mob, alvo, 0.8);
     }
 }
