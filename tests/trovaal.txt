@@ -3,8 +3,8 @@ mods target\mods\trovaal.mmc
 start
 wait 1
 botstart tester
-wait 3
-expect \[bot\] joined as tester
+await 40 \[bot\] joined as tester
+wait 1
 cmd op tester
 cmd gamemode survival tester
 cmd tp tester 1025.5 101 1022.5

@@ -1,0 +1,188 @@
+# Duelo montado: gelo freia, raio atordoa, e area protegida, mesmo cla e dragao estacionado ficam a salvo.
+mods target/mods/eldravar.mmc target/mods/trovaal.mmc
+start
+wait 1
+reject panicked|using a placeholder
+cmd forceload add 960 960 1090 1090
+wait 3
+cmd gamerule minecraft:spawn_mobs false
+await-cmd 40 Successfully filled|filled && fill 1000 99 1000 1050 99 1050 minecraft:stone
+cmd fill 1000 100 1000 1050 112 1050 minecraft:air
+botstart ana
+await 40 \[bot\] joined as ana
+botstart beto
+await 40 \[bot\] joined as beto
+wait 1
+cmd gamemode survival @a
+botselect ana
+cmd tp ana 1025.5 100 1010.5
+wait 1
+cmd dragao gelo 1025 100 1012
+await 5 gelo: criado
+cmd item replace entity ana weapon.mainhand with minecraft:salmon 12
+wait 0.6
+bot interact minecraft:ravager 1025.5 100 1012.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1012.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1012.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1012.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1012.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1012.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1012.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1012.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1012.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1012.5 main
+wait 0.3
+cmd item replace entity ana weapon.mainhand with minecraft:saddle
+wait 0.5
+bot interact minecraft:ravager 1025.5 100 1012.5 main
+wait 0.5
+cmd item replace entity ana weapon.mainhand with minecraft:air
+wait 0.5
+bot interact minecraft:ravager 1025.5 100 1012.5 main
+wait 0.5
+cmd trovaal lista
+await 5 gelo .*sela=true .*montado=true
+botselect beto
+cmd tp beto 1025.5 100 1034.5
+wait 1
+cmd dragao raio 1025 100 1036
+await 5 raio: criado
+cmd item replace entity beto weapon.mainhand with minecraft:cooked_chicken 12
+wait 0.6
+bot interact minecraft:ravager 1025.5 100 1036.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1036.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1036.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1036.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1036.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1036.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1036.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1036.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1036.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1036.5 main
+wait 0.3
+cmd item replace entity beto weapon.mainhand with minecraft:saddle
+wait 0.5
+bot interact minecraft:ravager 1025.5 100 1036.5 main
+wait 0.5
+cmd item replace entity beto weapon.mainhand with minecraft:air
+wait 0.5
+bot interact minecraft:ravager 1025.5 100 1036.5 main
+wait 0.5
+cmd trovaal lista
+await 5 raio .*sela=true .*montado=true
+# protegido: nem jogador nem dragao se ferem
+cmd execute positioned 1025 100 1036 run terreno proteger 2
+await 5 protegida
+botselect ana
+bot look 0 0
+wait 0.5
+bot action trovaal:raio pressed
+wait 2
+cmd trovaal lista
+await 5 raio .*vida=80 luta=calma
+cmd data get entity beto Health
+await 5 entity data: 20
+# arena: o sopro fere os dois e deixa lento
+cmd execute positioned 1025 100 1036 run terreno arena 2
+await 5 rea do servidor
+wait 2
+bot action trovaal:raio pressed
+wait 1.5
+cmd trovaal lista
+await 5 raio .*vida=[1-7]\d luta=lento
+await-cmd 3 entity data: 1\d && data get entity beto Health
+# o outro responde com raio
+wait 4
+cmd effect give @a minecraft:instant_health 1 5
+botselect beto
+bot look 180 0
+wait 0.5
+bot action trovaal:raio pressed
+wait 0.4
+cmd trovaal lista
+await 5 gelo .*vida=[1-7]\d luta=tonto
+# recarga: apertar de novo logo depois nao ataca
+bot action trovaal:raio pressed
+await 5 ainda est.* carregando
+# alvo voando: beto sobe e ana mira para o alto
+wait 4
+cmd effect give @a minecraft:instant_health 1 5
+bot input jump
+wait 1
+bot input none
+wait 1.5
+cmd trovaal lista
+await 5 raio .*montado=true .*pos=\S+,1[01]\d\.\d
+botselect ana
+bot look 0 -20
+wait 0.5
+bot action trovaal:raio pressed
+wait 1.5
+cmd trovaal lista
+await 5 raio .*luta=lento pos=\S+,1[01]\d\.\d
+# mesmo cla: nada de fogo amigo
+wait 4
+cmd effect give @a minecraft:instant_health 1 5
+botselect ana
+bot cmd cla criar asas
+wait 0.7
+bot cmd cla convidar beto
+wait 0.7
+botselect beto
+bot cmd cla entrar
+wait 0.7
+bot cmd cla
+await 5 asas, n.*vel 1, l.*der ana
+botselect ana
+bot action trovaal:raio pressed
+wait 1
+cmd trovaal lista
+await 5 raio .*luta=calma
+cmd data get entity beto Health
+await 5 beto has the following entity data: 20
+bot action trovaal:raio pressed
+await 5 ainda est.* carregando
+botselect beto
+bot cmd cla sair
+wait 0.7
+# dragao estacionado (sentado) na mira de quem e de fora: o tiro sai e nao fere
+botselect ana
+bot input sneak
+wait 0.6
+bot input none
+wait 0.6
+cmd item replace entity ana weapon.mainhand with minecraft:stick
+wait 0.4
+bot interact minecraft:ravager 1025.5 100 1012.5 main
+wait 0.5
+cmd tp ana 1005.5 100 1005.5
+wait 3
+botselect beto
+bot look 180 29
+wait 0.5
+bot action trovaal:raio pressed
+wait 0.4
+cmd trovaal lista
+await 5 gelo .*sentado=true montado=false .*luta=calma pos=1025\.\d,100\.\d,1012\.\d
+wait 1.5
+bot action trovaal:raio pressed
+await 5 ainda est.* carregando
+stop

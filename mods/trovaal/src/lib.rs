@@ -1,6 +1,7 @@
 //! Dragões de Eldravar: domam com comida, voam com o dono e atacam. As raças ficam em `racas.rs`.
 mod estado;
 mod forja;
+mod luta;
 mod racas;
 mod voo;
 
@@ -20,7 +21,6 @@ use moddedmc_api::{
     entities::{self, Entities, EntitiesExtension, Entity},
     interaction::{self, Interaction, InteractionExtension, UseMob, UseOnBlock, UseResult},
     items::{self, Item, Items},
-    lightning::{self, Lightning},
     mob_ai::{self, MobAi, MobAiExtension},
     mobs::{self, Mob, MobHealth, Mobs, MobsExtension, Spawn, SpawnCategory, SpawnCheck, SpawnLocation},
     player_actions::{self, ACTION_HELD, ACTION_PRESSED, ACTION_RELEASED, PlayerActions},
@@ -29,10 +29,6 @@ use moddedmc_api::{
 };
 
 const RIG_OVO: &str = "trovaal:rig_ovo";
-const RECARGA: u64 = 60;
-const ALCANCE: f64 = 40.0;
-const ALCANCE_JATO: f64 = 18.0;
-const DURACAO_JATO: u64 = 24;
 /// Um dragão selvagem só aparece longe de outro, para não lotar o mundo.
 const DISTANCIA_ENTRE_SELVAGENS: f64 = 160.0;
 
@@ -46,7 +42,6 @@ struct Api {
     items: Items,
     displays: Displays,
     effects: Effects,
-    lightning: Lightning,
     actions: PlayerActions,
     commands: Commands,
 }
@@ -68,6 +63,12 @@ struct Vivo {
     amor_ate: u64,
     escova_em: u64,
     nivel: u16,
+    /// Selvagem irritado: com quem e até quando.
+    raiva: Option<(i32, u64)>,
+    /// Lugar em que o ataque anunciado vai cair.
+    mira: [f64; 3],
+    lento_ate: u64,
+    tonto_ate: u64,
 }
 static VIVOS: LazyLock<Mutex<HashMap<i32, Vivo>>> = LazyLock::new(Mutex::default);
 
@@ -145,7 +146,6 @@ impl Mod for Trovaal {
             items: items::require()?,
             displays: stacks::require_displays()?,
             effects,
-            lightning: lightning::require()?,
             actions,
             commands: commands::require()?,
         });
@@ -174,7 +174,7 @@ impl Mod for Trovaal {
                 },
             )?;
             api.ai.replace_goals(reg, r.id)?;
-            api.ai.on_hurt(reg, r.id, |_, mob, tipo, _| tipo != "minecraft:lightning_bolt" && API.get().is_none_or(|api| estado(api, mob).choco == 0 || tipo.contains("kill")))?;
+            api.ai.on_hurt(reg, r.id, luta::ao_ferir)?;
             mobs::require_lifecycle().map_err(|_| falha)?.configure(reg, r.id, 0, Some(tique), None)?;
             mobs::require_physics().map_err(|_| falha)?.configure(reg, r.id, mover)?;
             api.effects.mob_sounds(reg, r.id, "minecraft:entity.ender_dragon.ambient", "minecraft:entity.ender_dragon.hurt", "minecraft:entity.ender_dragon.growl", "")?;
@@ -239,7 +239,7 @@ impl Mod for Trovaal {
                     api.entities.with_entity(world, id, |mob| {
                         let (e, r) = (estado(api, mob), raca(api, mob));
                         let p = mob.view().map_or([0.0; 3], |v| v.position);
-                        format!("#{id} {} cor={} confianca={} domado={} sela={} sentado={} montado={} fase={} nivel={} fome={} humor={} sexo={} choco={} pos={:.1},{:.1},{:.1}", r.map_or("?", |r| r.nome), r.map_or("", |r| cor(api, mob, r, &e)), e.confianca, e.domado(), e.sela, e.sentado, !api.mobs.passengers(mob).is_empty(), e.fase().nome(), e.nivel(), e.fome, e.humor, if femea(api, mob) { 'F' } else { 'M' }, e.choco, p[0], p[1], p[2])
+                        format!("#{id} {} cor={} confianca={} domado={} sela={} sentado={} montado={} fase={} nivel={} fome={} humor={} sexo={} choco={} vida={:.0} luta={} pos={:.1},{:.1},{:.1}", r.map_or("?", |r| r.nome), r.map_or("", |r| cor(api, mob, r, &e)), e.confianca, e.domado(), e.sela, e.sentado, !api.mobs.passengers(mob).is_empty(), e.fase().nome(), e.nivel(), e.fome, e.humor, if femea(api, mob) { 'F' } else { 'M' }, e.choco, api.mobs.health(mob).map_or(0.0, |v| v.0), luta::situacao(mob.id()), p[0], p[1], p[2])
                     })
                 })
                 .collect();
@@ -477,10 +477,15 @@ fn usar(click: &mut UseMob<'_>) -> UseResult {
 fn mover(world: World<'_>, mob: Entity<'_>, _: [f64; 3]) -> bool {
     let Some(api) = API.get() else { return false };
     let Some(&cavaleiro) = api.mobs.passengers(mob).first() else {
+        let atual = vivos().get(&mob.id()).map_or([0.0; 3], |v| v.velocidade);
+        let luta = raca(api, mob).and_then(|r| luta::perseguir(api, world, mob, r, atual));
         if let Some(v) = vivos().get_mut(&mob.id()) {
-            v.velocidade = [0.0; 3];
+            v.velocidade = luta.map_or([0.0; 3], |l| l.0);
         }
-        return false;
+        if let Some((velocidade, guinada)) = luta {
+            andar(mob, velocidade, guinada);
+        }
+        return luta.is_some();
     };
     let Some((teclas, olhar)) = api.entities.with_entity(world, cavaleiro, |p| Some((api.mobs.player_input(p)?, p.view()?))).flatten() else {
         return false;
@@ -488,6 +493,8 @@ fn mover(world: World<'_>, mob: Entity<'_>, _: [f64; 3]) -> bool {
     let Some(view) = mob.view() else { return false };
     let agora = tick_count();
     let tem = |bit| teclas & bit != 0;
+    let (tonto, freio) = luta::abalado(mob.id(), agora);
+    let tem = |bit| !tonto && tem(bit);
     let comando = voo::Comando {
         frente: f64::from(tem(abi::PLAYER_INPUT_FORWARD)) - f64::from(tem(abi::PLAYER_INPUT_BACKWARD)),
         lado: f64::from(tem(abi::PLAYER_INPUT_LEFT)) - f64::from(tem(abi::PLAYER_INPUT_RIGHT)),
@@ -497,14 +504,20 @@ fn mover(world: World<'_>, mob: Entity<'_>, _: [f64; 3]) -> bool {
         guinada: f64::from(olhar.yaw),
         inclinacao: f64::from(olhar.pitch),
         no_chao: view.on_ground,
-        ritmo: raca(api, mob).map_or(1.0, |r| r.ritmo) * if estado(api, mob).faminto() { 0.6 } else { 1.0 },
+        ritmo: raca(api, mob).map_or(1.0, |r| r.ritmo) * if estado(api, mob).faminto() { 0.6 } else { 1.0 } * freio,
     };
     let velocidade = {
         let mut todos = vivos();
         let vivo = todos.entry(mob.id()).or_default();
-        vivo.velocidade = voo::velocidade(vivo.velocidade, &voo::Comando { desce: agora < vivo.descer_ate, ..comando });
+        vivo.velocidade = voo::velocidade(vivo.velocidade, &voo::Comando { desce: tonto || agora < vivo.descer_ate, ..comando });
         vivo.velocidade
     };
+    andar(mob, velocidade, olhar.yaw);
+    true
+}
+
+fn andar(mob: Entity<'_>, velocidade: [f64; 3], guinada: f32) {
+    let Some(view) = mob.view() else { return };
     mob.move_by(velocidade);
     mob.reset_fall_distance();
     // O que a colisão barrou não pode acumular como velocidade.
@@ -520,12 +533,11 @@ fn mover(world: World<'_>, mob: Entity<'_>, _: [f64; 3]) -> bool {
     mob.change(&abi::EntityChange {
         mask: abi::SET_MOTION | abi::SET_YAW | abi::SET_HEAD_YAW | abi::SET_BODY_YAW,
         motion: velocidade,
-        yaw: olhar.yaw,
-        head_yaw: olhar.yaw,
-        body_yaw: olhar.yaw,
+        yaw: guinada,
+        head_yaw: guinada,
+        body_yaw: guinada,
         ..Default::default()
     });
-    true
 }
 
 fn tecla(world: World<'_>, player: Entity<'_>, acao: &str, fase: u8) {
@@ -537,96 +549,7 @@ fn tecla(world: World<'_>, player: Entity<'_>, acao: &str, fase: u8) {
             vivos().entry(mob.id()).or_default().descer_ate = if fase == ACTION_RELEASED { 0 } else { agora + 12 };
             return;
         }
-        if vivos().get(&mob.id()).and_then(|v| v.ataque_em).is_some_and(|t| agora < t + RECARGA) {
-            api.mobs.message(player, "O ataque ainda está carregando", true);
-            return;
-        }
-        let mut e = estado(api, mob);
-        if e.faminto() {
-            api.mobs.message(player, "Seu dragão está fraco de fome", true);
-            return;
-        }
-        let som = |nome| api.effects.play_sound(world, player.view().map_or([0.0; 3], |v| v.position), nome, abi::SOUND_NEUTRAL, 2.0, 1.0);
-        let feito = match &r.poder {
-            Poder::Jato { som: nome, .. } => som(nome), // o tique solta o jato enquanto ele durar
-            poder => {
-                let Some(alvo) = mirar(api, world, player, mob, ALCANCE) else {
-                    api.mobs.message(player, "Nada na mira", true);
-                    return;
-                };
-                match poder {
-                    Poder::Estouro { particula, som: nome, dano, raio, efeito } => {
-                        rastro(api, world, player, alvo, particula, 0.1, 3);
-                        api.effects.particles(world, particula, alvo, [raio * 0.4; 3], 0.08, 60);
-                        api.effects.particles(world, "minecraft:explosion", alvo, [0.5; 3], 0.0, 3);
-                        if atingir(api, world, player, mob, alvo, *raio, *dano * e.forca(), 0, efeito) {
-                            e.ganhar(5);
-                            api.mobs.set_state(mob, &e.gravar());
-                        }
-                        som(nome)
-                    }
-                    _ => api.lightning.spawn(world, alvo, 0),
-                }
-            }
-        };
-        if feito {
-            vivos().entry(mob.id()).or_default().ataque_em = Some(agora);
-        }
-    });
-}
-
-/// Partículas da boca do dragão até o alvo.
-fn rastro(api: &Api, world: World<'_>, player: Entity<'_>, alvo: [f64; 3], particula: &str, abre: f64, quantas: u32) {
-    let Some(v) = player.view() else { return };
-    let frente = voo::direcao(f64::from(v.yaw), f64::from(v.pitch));
-    let boca: [f64; 3] = std::array::from_fn(|i| v.position[i] + frente[i] * 3.0 + if i == 1 { 0.6 } else { 0.0 });
-    let longe = (0..3).map(|i| (alvo[i] - boca[i]).powi(2)).sum::<f64>().sqrt();
-    let passos = (longe / 0.8).ceil().clamp(1.0, 50.0);
-    let mut k = 0.0;
-    while k <= passos {
-        let p = std::array::from_fn(|i| boca[i] + (alvo[i] - boca[i]) * k / passos);
-        api.effects.particles(world, particula, p, [abre * (0.3 + k / passos); 3], 0.02, quantas);
-        k += 1.0;
-    }
-}
-
-/// Machuca quem está perto do ponto. O golpe conta como sendo do jogador, então valem as regras de combate do reino.
-#[allow(clippy::too_many_arguments)]
-fn atingir(api: &Api, world: World<'_>, player: Entity<'_>, mob: Entity<'_>, ponto: [f64; 3], raio: f64, dano: f32, queima: u32, efeito: &str) -> bool {
-    let mut acertou = false;
-    for id in api.entities.entities_in(world, ponto.map(|c| c - raio), ponto.map(|c| c + raio), mob.id()) {
-        if id == player.id() {
-            continue;
-        }
-        api.entities.with_entity(world, id, |alvo| {
-            if alvo.view().is_some_and(|v| v.kind & abi::ENTITY_LIVING != 0) && alvo.hurt_by(player.id(), "minecraft:player_attack", dano) == Some(true) {
-                acertou = true;
-                if queima > 0 {
-                    api.mobs.set_on_fire(alvo, queima);
-                }
-                if !efeito.is_empty() {
-                    alvo.add_effect(efeito, 100, 1, false, true);
-                }
-            }
-        });
-    }
-    acertou
-}
-
-fn jato(api: &Api, world: World<'_>, mob: Entity<'_>, r: &Raca, passou: u64) {
-    let (Poder::Jato { particula, queima, efeito, .. }, Some(&cavaleiro)) = (&r.poder, api.mobs.passengers(mob).first()) else { return };
-    api.entities.with_entity(world, cavaleiro, |player| {
-        let Some(v) = player.view() else { return };
-        let dir = voo::direcao(f64::from(v.yaw), f64::from(v.pitch));
-        let fim = mirar(api, world, player, mob, ALCANCE_JATO).unwrap_or_else(|| std::array::from_fn(|i| v.position[i] + dir[i] * ALCANCE_JATO));
-        rastro(api, world, player, fim, particula, 0.7, 4);
-        if passou.is_multiple_of(6) {
-            let mut e = estado(api, mob);
-            if atingir(api, world, player, mob, fim, 2.0, 5.0 * e.forca(), *queima, efeito) {
-                e.ganhar(2);
-                api.mobs.set_state(mob, &e.gravar());
-            }
-        }
+        luta::atacar(api, world, player, mob, r);
     });
 }
 
@@ -637,31 +560,6 @@ fn pode_nascer(world: World<'_>, onde: &SpawnCheck<'_>) -> bool {
     !onde.chunk_generation
         && vivos().values().filter_map(|v| v.quadro).all(|q| (q.position[0] - p[0]).hypot(q.position[2] - p[2]) > DISTANCIA_ENTRE_SELVAGENS)
         && api.entities.mob_spawn_clear(world, onde.kind, p)
-}
-
-/// Primeira criatura ou bloco na linha do olhar. Nunca tão perto que atinja o próprio cavaleiro.
-fn mirar(api: &Api, world: World<'_>, player: Entity<'_>, mob: Entity<'_>, alcance: f64) -> Option<[f64; 3]> {
-    let v = player.view()?;
-    let olho = [v.position[0], v.position[1] + player.eye_height().unwrap_or(1.62), v.position[2]];
-    let dir = voo::direcao(f64::from(v.yaw), f64::from(v.pitch));
-    let ponto = |d: f64| std::array::from_fn::<f64, 3, _>(|i| olho[i] + dir[i] * d);
-    let mut d = 6.0;
-    while d <= alcance {
-        let p = ponto(d);
-        let criatura = api.entities.entities_in(world, p.map(|c| c - 0.8), p.map(|c| c + 0.8), mob.id()).into_iter().find_map(|id| {
-            api.entities
-                .with_entity(world, id, |e| (id != player.id() && e.view()?.kind & abi::ENTITY_LIVING != 0).then(|| e.view().map(|v| v.position)).flatten())
-                .flatten()
-        });
-        if criatura.is_some() {
-            return criatura;
-        }
-        if mob.collision_box_clear(p, p.map(|c| c - 0.05), p.map(|c| c + 0.05)) == Some(false) {
-            return Some(ponto(d - 0.5));
-        }
-        d += 0.5;
-    }
-    None
 }
 
 fn tique(world: World<'_>, mob: Entity<'_>) {
@@ -679,9 +577,14 @@ fn tique(world: World<'_>, mob: Entity<'_>) {
     if !montado && vez.is_multiple_of(20) {
         passear(api, world, mob, &e, view.position);
     }
-    let ataque = vivos().get(&mob.id()).and_then(|v| v.ataque_em).map(|t| agora.saturating_sub(t)).filter(|t| *t < DURACAO_JATO);
+    let ataque = vivos().get(&mob.id()).and_then(|v| v.ataque_em).map(|t| agora.saturating_sub(t)).filter(|t| *t < luta::DURACAO_JATO);
     if let Some(passou) = ataque {
-        jato(api, world, mob, r, passou);
+        luta::jato(api, world, mob, r, passou);
+    }
+    if !montado {
+        luta::revidar(api, world, mob, r, agora);
+    } else if vez.is_multiple_of(5) {
+        luta::painel(api, world, mob, r, agora);
     }
     desenhar(api, world, mob, r, &e, view, montado, agora);
 }
@@ -858,7 +761,7 @@ fn desenhar(api: &Api, world: World<'_>, mob: Entity<'_>, r: &Raca, e: &Estado, 
         (true, _) => "parado",
         _ => clipe,
     };
-    let clipes = (clipe, vivo.ataque_em.is_some_and(|t| agora < t + if matches!(r.poder, Poder::Jato { .. }) { DURACAO_JATO } else { 12 }), e.sela, u8::from(ovo));
+    let clipes = (clipe, vivo.ataque_em.is_some_and(|t| agora < t + if matches!(r.poder, Poder::Jato { .. }) { luta::DURACAO_JATO } else { 12 }), e.sela, u8::from(ovo));
     let item = || {
         let cor = cor(api, mob, r, e);
         if ovo { pilha(r, RIG_OVO, &format!("{}_{cor}", r.nome), false, clipe, false, -1) } else { pilha(r, r.modelo, cor, e.sela, clipe, clipes.1, mob.id()) }

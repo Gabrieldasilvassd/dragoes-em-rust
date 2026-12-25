@@ -41,6 +41,29 @@ pub fn velocidade(atual: [f64; 3], c: &Comando) -> [f64; 3] {
     std::array::from_fn(|i| atual[i] + (alvo[i] - atual[i]) * RESPOSTA)
 }
 
+/// Selvagem em luta: gira 13 blocos em volta e 7 acima do alvo. Atordoado, só desce.
+pub fn rondar(aqui: [f64; 3], alvo: [f64; 3], atual: [f64; 3], volta: f64, maximo: f64, tonto: bool) -> [f64; 3] {
+    let meta = [alvo[0] + volta.cos() * 13.0, alvo[1] + 7.0, alvo[2] + volta.sin() * 13.0];
+    let falta: [f64; 3] = std::array::from_fn(|i| (meta[i] - aqui[i]) * 0.1);
+    let rapidez = falta.iter().map(|c| c * c).sum::<f64>().sqrt();
+    let quer = if tonto { [0.0, -SUBIDA, 0.0] } else { falta.map(|c| c * (maximo / rapidez.max(maximo))) };
+    std::array::from_fn(|i| atual[i] + (quer[i] - atual[i]) * RESPOSTA)
+}
+
+#[test]
+fn selvagem_ronda_o_alvo_e_cai_atordoado() {
+    let alvo = [100.0, 80.0, 100.0];
+    let (mut p, mut v) = ([60.0, 64.0, 100.0], [0.0; 3]);
+    for t in 0..600 {
+        v = rondar(p, alvo, v, f64::from(t) * 0.03, 0.72, false);
+        assert!(v.iter().map(|c| c * c).sum::<f64>().sqrt() <= 0.73);
+        p = std::array::from_fn(|i| p[i] + v[i]);
+    }
+    let longe = (p[0] - alvo[0]).hypot(p[2] - alvo[2]);
+    assert!((6.0..20.0).contains(&longe) && p[1] > alvo[1] + 4.0, "{p:?}");
+    assert!((0..24).fold(v, |v, _| rondar(p, alvo, v, 0.0, 0.72, true))[1] < -0.4);
+}
+
 #[test]
 fn voo_responde_aos_comandos() {
     let base = || Comando { frente: 0.0, lado: 0.0, sobe: false, desce: false, corre: false, guinada: 0.0, inclinacao: 0.0, no_chao: false, ritmo: 1.0 };

@@ -121,7 +121,7 @@ Além do Trovaal, há dragões de fogo, gelo e raio em 12 cores.
 | Montar | Colocar uma sela e clicar com a mão vazia |
 | Subir e descer | Espaço e Alt esquerdo |
 | Avançar | W, na direção em que você olha |
-| Soltar raio | R, a cada 3 segundos |
+| Atacar | R, a cada 3 segundos: fogo queima, gelo freia e raio atordoa |
 | Deitar ou seguir | Clicar com um graveto |
 
 *As imagens foram desenhadas fora do jogo, com os modelos, as texturas e as construções reais.*
@@ -142,7 +142,8 @@ Além do Trovaal, há dragões de fogo, gelo e raio em 12 cores.
 - [x] Colocar os reinos e os dragões novos no servidor
 - [x] História em capítulos, opcional
 - [x] Objetivos e níveis para guildas
-- [ ] Combate aéreo e casa do dragão
+- [x] Combate aéreo
+- [ ] Casa do dragão
 - [ ] Disputa entre os reinos
 
 ## Compilar

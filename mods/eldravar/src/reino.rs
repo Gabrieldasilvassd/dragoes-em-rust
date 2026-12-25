@@ -18,10 +18,11 @@ use moddedmc_api::{
     entities::{self, DimensionTravel, Entities, Entity},
     interaction::{
         self, ExplosionBlocks, Interaction, InteractionExtension, PlayerBlockAction, PlayerBlockPermission,
-        PlayerMeleeAction, PlayerMeleeDecision, PlayerMeleeKind, PreUseRay, UseMob, UseResult,
+        PreUseRay, UseMob, UseResult,
     },
     lifecycle::{self, Lifecycle},
     mobs::{self, Mobs},
+    player_damage::{self, DamageSource},
     player_transactions::{self, ArchiveEdit, ArchiveTransfers, DurableOverflowGive, SlotEdit},
     saved_data::{self, Key, SavedData},
     stacks::{self, Displays, ItemDisplay},
@@ -388,7 +389,7 @@ fn tirar(slots: &[Vec<u8>], item: &str, quero: u64) -> Result<(Vec<(u32, Vec<u8>
 
 pub fn start() -> Result<(), InterfaceUnavailable> {
     let interaction = interaction::require()?;
-    for e in [InteractionExtension::GlobalBlockPermission, InteractionExtension::PreUseRay, InteractionExtension::ExplosionBlocks, InteractionExtension::PlayerMeleeAdmission, InteractionExtension::PreLivingUse] {
+    for e in [InteractionExtension::GlobalBlockPermission, InteractionExtension::PreUseRay, InteractionExtension::ExplosionBlocks, InteractionExtension::PreLivingUse] {
         interaction.require_extension(e)?;
     }
     let content = content::require()?;
@@ -465,7 +466,7 @@ pub fn register(reg: &mut Registry<'_>) -> Result<(), RegistrationError> {
     api.interaction.on_pre_use_ray(reg, usar)?;
     api.interaction.on_pre_use_living(reg, conversar)?;
     api.interaction.on_explosion_blocks(reg, explosao)?;
-    api.interaction.on_player_melee_action(reg, golpe)?;
+    player_damage::require().map_err(|_| RegistrationError::InvalidDefinition)?.on_pre_damage_with_source(reg, poupar)?;
     api.vida.on_player_join(reg, |world, player, uuid| {
         let id = hex(uuid);
         if let Err(e) = conhecer(world, player, &id) {
@@ -1336,21 +1337,19 @@ fn explosao(c: &mut ExplosionBlocks<'_>) {
     c.retain(|p| cache.as_ref().is_some_and(|(_, d)| !d.terrenos.contains_key(&chunk(dim, p.x, p.z))));
 }
 
-/// ponytail: cobre golpes corpo a corpo; flechas seguem a regra do time do reino.
-fn golpe(c: PlayerMeleeAction<'_>) -> PlayerMeleeDecision {
-    let PlayerMeleeKind::Attack { target } = c.kind else { return PlayerMeleeDecision::Vanilla };
-    if target.as_player().is_none() {
-        return PlayerMeleeDecision::Vanilla;
-    }
+/// Vale para qualquer dano de jogador em jogador: arma, flecha e ataque de dragão. Verdadeiro impede.
+fn poupar(world: World<'_>, vitima: Player<'_>, golpe: DamageSource<'_>) -> bool {
+    let Some(autor) = golpe.causing.filter(|a| a.as_player().is_some_and(|p| p.name() != vitima.name())) else { return false };
+    let p = vitima.position();
     let livre = (|| {
         let api = API.get()?;
-        let (a, b) = (hex(api.mobs.uuid(c.player)?), hex(api.mobs.uuid(target)?));
-        let p = target.view()?.position;
+        let a = hex(api.mobs.uuid(autor)?);
+        let b = hex(vitima.with_entity_context(|_, v| api.mobs.uuid(v)).flatten()?);
         #[allow(clippy::cast_possible_truncation)]
-        let k = chunk(c.world.dimension_id()?, p[0].floor() as i32, p[2].floor() as i32);
-        ver(c.world, |d| d.terrenos.get(&k).is_none_or(|t| t.dono.is_some() || t.pvp) && !d.mesmo_cla(&a, &b)).ok()
+        let k = chunk(world.dimension_id()?, p.x.floor() as i32, p.z.floor() as i32);
+        ver(world, |d| d.terrenos.get(&k).is_none_or(|t| t.dono.is_some() || t.pvp) && !d.mesmo_cla(&a, &b)).ok()
     })();
-    if livre == Some(true) { PlayerMeleeDecision::Vanilla } else { PlayerMeleeDecision::Suppress }
+    livre != Some(true)
 }
 
 /// Uma linha por bloco posto ou quebrado, gravada fora do tique.

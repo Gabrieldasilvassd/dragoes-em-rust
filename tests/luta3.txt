@@ -1,0 +1,100 @@
+# Sopro de fogo fere e queima outro dragao montado e quem esta nele.
+mods target/mods/eldravar.mmc target/mods/trovaal.mmc
+start
+wait 1
+reject panicked|using a placeholder
+cmd forceload add 960 960 1090 1090
+wait 3
+cmd gamerule minecraft:spawn_mobs false
+await-cmd 40 Successfully filled|filled && fill 1000 99 1000 1050 99 1050 minecraft:stone
+cmd fill 1000 100 1000 1050 112 1050 minecraft:air
+botstart ana
+await 40 \[bot\] joined as ana
+botstart beto
+await 40 \[bot\] joined as beto
+wait 1
+cmd gamemode survival @a
+botselect ana
+cmd tp ana 1025.5 100 1010.5
+wait 1
+cmd dragao fogo 1025 100 1012
+await 5 fogo: criado
+cmd item replace entity ana weapon.mainhand with minecraft:cooked_beef 12
+wait 0.6
+bot interact minecraft:ravager 1025.5 100 1012.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1012.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1012.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1012.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1012.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1012.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1012.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1012.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1012.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1012.5 main
+wait 0.3
+cmd item replace entity ana weapon.mainhand with minecraft:saddle
+wait 0.5
+bot interact minecraft:ravager 1025.5 100 1012.5 main
+wait 0.5
+cmd item replace entity ana weapon.mainhand with minecraft:air
+wait 0.5
+bot interact minecraft:ravager 1025.5 100 1012.5 main
+wait 0.5
+cmd trovaal lista
+await 5 fogo .*sela=true .*montado=true
+botselect beto
+cmd tp beto 1025.5 100 1034.5
+wait 1
+cmd dragao raio 1025 100 1036
+await 5 raio: criado
+cmd item replace entity beto weapon.mainhand with minecraft:cooked_chicken 12
+wait 0.6
+bot interact minecraft:ravager 1025.5 100 1036.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1036.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1036.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1036.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1036.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1036.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1036.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1036.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1036.5 main
+wait 0.3
+bot interact minecraft:ravager 1025.5 100 1036.5 main
+wait 0.3
+cmd item replace entity beto weapon.mainhand with minecraft:saddle
+wait 0.5
+bot interact minecraft:ravager 1025.5 100 1036.5 main
+wait 0.5
+cmd item replace entity beto weapon.mainhand with minecraft:air
+wait 0.5
+bot interact minecraft:ravager 1025.5 100 1036.5 main
+wait 0.5
+cmd trovaal lista
+await 5 raio .*sela=true .*montado=true
+botselect ana
+bot look 0 0
+wait 0.5
+bot action trovaal:raio pressed
+await 5 est.* pegando fogo
+cmd trovaal lista
+await 5 raio .*vida=[1-7]\d
+await-cmd 3 entity data: 1\d && data get entity beto Health
+await-cmd 3 entity data: [1-9]\d* && data get entity beto Fire
+stop

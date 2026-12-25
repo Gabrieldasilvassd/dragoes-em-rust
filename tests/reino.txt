@@ -184,7 +184,7 @@ wait 0.7
 await 5 Voc.* tem 18 coroas
 bot cmd cla
 wait 0.7
-await 5 Cl.* lobos, l.*der beto, cofre com 5
+await 5 lobos, n.*vel 1, l.*der beto, cofre com 5
 bot cmd vip
 wait 0.7
 await 5 Rank cavaleiro:
