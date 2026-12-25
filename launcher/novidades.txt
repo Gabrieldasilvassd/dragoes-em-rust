@@ -1,3 +1,4 @@
++|25/12|Missão na tela|A missão, o que fazer e a distância até o lugar ficam embaixo das suas coroas, com uma seta apontando o caminho.
 +|25/12|Golpes animados|Espadas, machados e outras armas ganham golpes próprios, e um golpe pode acertar vários inimigos.
 +|25/12|Seu primeiro dragão|Sete missões com Maelis, em Pedralva, do primeiro monstro ao primeiro voo. Use /jornada.
 +|25/12|Reinos com gente|Um morador em cada serviço: banco, mercado, missões, viagens e comida.

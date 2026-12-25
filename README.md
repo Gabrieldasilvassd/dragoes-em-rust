@@ -23,6 +23,19 @@ Crie um dragão desde o ovo, voe e lute montado nele. Escolha um reino, monte se
 O launcher se atualiza sozinho e nunca vê a senha da sua conta. O Windows pode avisar que o programa é desconhecido, porque ele não tem assinatura paga.
 
 <details>
+<summary><b>O Windows bloqueou o instalador?</b></summary>
+
+Alguns PCs com Windows 11 têm o Controle Inteligente de Aplicativos, que não abre programas sem assinatura digital. Nesse caso, entre pelo Modrinth App, sem desligar nenhuma proteção:
+
+1. Instale o **[Modrinth App](https://modrinth.com/app)** e entre nele com a sua conta do Minecraft.
+2. Baixe o **[pacote de Eldravar](https://github.com/Gabrieldasilvassd/dragoes-em-rust/releases/latest/download/Eldravar.mrpack)** e abra o arquivo com o Modrinth App. Não precisa colocar em pasta nenhuma.
+3. Clique em **Play**. O servidor Eldravar já está na lista do Multijogador.
+
+Por esse caminho o pacote não se atualiza sozinho: quando sair versão nova, baixe de novo.
+
+</details>
+
+<details>
 <summary><b>Ver o launcher</b></summary>
 
 <p align="center"><img src="docs/launcher.png" alt="Launcher de Eldravar: castelo à noite, novidades e o botão Jogar"></p>
