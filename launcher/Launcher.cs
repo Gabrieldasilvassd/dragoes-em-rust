@@ -20,7 +20,7 @@ using System.Web.Script.Serialization;
 using System.Windows.Forms;
 using Microsoft.Win32;
 [assembly: AssemblyTitle("Eldravar - Reinos de Dragões")]
-[assembly: AssemblyVersion("1.2.2.0")]
+[assembly: AssemblyVersion("1.3.0.0")]
 
 class Item { public string Caminho, Sha, Url; public long Tamanho; }
 class Aviso : Exception { public Aviso(string m) : base(m) { } }

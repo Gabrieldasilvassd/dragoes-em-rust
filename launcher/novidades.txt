@@ -1,4 +1,12 @@
--||Disputa entre reinos|Norvendal, Solmar e Brasmonte medindo forças.
++|25/12|Torres dos Reis|Torres soltas pelo mundo, com 20 andares, selos, armadilhas, salas secretas e um chefe em cada andar.
++|25/12|Cartas de poder|Venceu o andar? Três cartas viram na tela e você escolhe uma melhoria para o próximo.
++|25/12|Renascer na torre|Caiu? Sacrifique um ovo ou um dragão para voltar no andar que quiser, ou recomece do primeiro.
++|25/12|Esquiva rolando|Aperte V para rolar e escapar do golpe na hora certa.
++|25/12|Mapa do mundo|Todo jogador ganha um mapa com os reinos e as torres. Perdeu? Use /mapa.
++|25/12|Kit de chegada|Pães, madeira, ferramentas e dicas do próximo passo para quem está começando.
++|25/12|Habilidades|Escolha onde evoluir: cura, magia, espada, escudo, arco ou força. Use /habilidades.
++|25/12|Painel no canto|Suas coroas, seu nível e seu poder sempre à vista.
++|25/12|Disputa entre reinos|Norvendal, Solmar e Brasmonte medindo forças. Use /disputa.
 +|25/12|Voltar ao servidor|Desconectou? Entre de novo pelo Multijogador, sem fechar o jogo.
 +|25/12|Loja de efeitos|Use /efeitos: 71 rastros, auras, asas e golpes. Experimente de graça antes de comprar.
 +|25/12|Efeitos especiais|Raios, molécula, galáxia, dragão serpente e mais 13 em /efeitos.
