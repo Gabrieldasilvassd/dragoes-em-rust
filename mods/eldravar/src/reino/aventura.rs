@@ -1,5 +1,6 @@
 //! O que acontece nas ilhas do céu: viagem, proteção, caça, evolução, masmorra, duelo, jogos do lobby, roleta, enfeites e o livro do operador.
 use super::*;
+use crate::formas;
 use crate::zonas::{self, BOSQUE, CHAO, CHEGADAS_PVP, CORACAO, DUELO, ENFEITES, Enfeite, FORNALHA, GIRO, LOBBY, MASMORRA, MATERIAIS, MONSTROS, Monstro, NIVEL_FINAL, PVP, Premio, RODA, TIPOS, TITULOS, ZONAS};
 use moddedmc_api::{abi::{SOUND_NEUTRAL, heightmap}, effects::ParticleOption, mobs::{AttributeModifiers, AttributeOperation, SpawnEggs}};
 
@@ -37,7 +38,8 @@ static LUZ: Mutex<Option<Luz>> = Mutex::new(None);
 /// Corrida da Torre: última plataforma de controle e quando começou.
 static TORRE: Mutex<BTreeMap<Id, (usize, u64)>> = Mutex::new(BTreeMap::new());
 /// Enfeites em uso, lidos do registro de tempos em tempos para não abrir os dados a cada tique.
-static VESTIDOS: Mutex<BTreeMap<Id, [Option<&'static Enfeite>; 3]>> = Mutex::new(BTreeMap::new());
+type Roupa = ([Option<&'static Enfeite>; 4], bool);
+static VESTIDOS: Mutex<BTreeMap<Id, Roupa>> = Mutex::new(BTreeMap::new());
 
 fn sorte(n: u64) -> u64 {
     use std::hash::{BuildHasher, Hasher};
@@ -192,7 +194,7 @@ fn fortalecer(e: Entity<'_>, nivel: usize) {
 // --- enfeites
 fn efeitos(world: World<'_>, q: &Quem<'_>, sub: &str, args: &[&str]) -> Res {
     let eu = q.id.as_str();
-    let (meus, uso, nivel) = ver(world, |d| d.contas.get(eu).map(|c| (c.enfeites.clone(), c.uso.clone(), c.evolucao)).unwrap_or_default())?;
+    let (meus, uso, nivel, discreto) = ver(world, |d| d.contas.get(eu).map(|c| (c.enfeites.clone(), [&c.uso[0], &c.uso[1], &c.uso[2], &c.especial].map(Clone::clone), c.evolucao, c.discreto)).unwrap_or_default())?;
     if let Some(tipo) = TIPOS.iter().position(|t| t.0 == sub) {
         let (mut corpo, mut v) = (String::from("Escolha um que já é seu ou compre com coroas guardadas."), Vec::new());
         for e in ENFEITES.iter().filter(|e| e.tipo == tipo) {
@@ -212,17 +214,22 @@ fn efeitos(world: World<'_>, q: &Quem<'_>, sub: &str, args: &[&str]) -> Res {
     }
     let texto = match sub {
         "" => {
-            let usando = (0..3).map(|t| format!("{}: {}", TIPOS[t].1, zonas::enfeite(&uso[t]).map_or("nenhum", |e| e.nome))).collect::<Vec<_>>().join("\n");
-            return mostrar(q, "Rastros, asas e auras", format!("{usando}\n\nVocê tem {} de {}.", meus.len(), ENFEITES.len()), &[("Rastros", "efeitos/rastro"), ("Auras", "efeitos/aura"), ("Asas", "efeitos/asas"), ("Tirar tudo", "efeitos/tirar"), ("Roleta da Sorte", "roleta")].map(|(a, b)| (a.into(), b.into())));
+            let usando = (0..4).map(|t| format!("{}: {}", TIPOS[t].1, zonas::enfeite(&uso[t]).map_or("nenhum", |e| e.nome))).collect::<Vec<_>>().join("\n");
+            return mostrar(q, "Efeitos visuais", format!("{usando}\n\nVocê tem {} de {}.", meus.len(), ENFEITES.len()), &[("Rastros", "efeitos/rastro"), ("Auras", "efeitos/aura"), ("Asas", "efeitos/asas"), ("Especiais: raios, moléculas...", "efeitos/especial"), (if discreto { "Voltar a ver os meus" } else { "Não ver os meus" }, "efeitos/esconder"), ("Tirar tudo", "efeitos/tirar"), ("Roleta da Sorte", "roleta")].map(|(a, b)| (a.into(), b.into())));
         }
         "tirar" => mudar(world, |d| {
             let c = d.conta(eu);
-            for (t, u) in c.uso.iter_mut().enumerate() {
-                if args.get(2).is_none_or(|a| *a == TIPOS[t].0) {
-                    u.clear();
+            for (t, (nome, _)) in TIPOS.iter().enumerate() {
+                if args.get(2).is_none_or(|a| a == nome) {
+                    c.vaga(t).clear();
                 }
             }
             Ok("Enfeite guardado.".to_string())
+        }),
+        "esconder" => mudar(world, |d| {
+            let c = d.conta(eu);
+            c.discreto = !c.discreto;
+            Ok(if c.discreto { "Só os outros veem os seus efeitos agora." } else { "Você voltou a ver os seus efeitos." }.to_string())
         }),
         "usar" | "comprar" => {
             let e = zonas::enfeite(palavra(args, 2)?).ok_or("Esse enfeite não existe.")?;
@@ -239,7 +246,7 @@ fn efeitos(world: World<'_>, q: &Quem<'_>, sub: &str, args: &[&str]) -> Res {
                 } else if !d.conta(eu).enfeites.contains(e.chave) {
                     return Err("Esse ainda não é seu.".into());
                 }
-                d.conta(eu).uso[e.tipo] = e.chave.into();
+                *d.conta(eu).vaga(e.tipo) = e.chave.into();
                 Ok(format!("Você está usando {}.", e.nome))
             })
         }
@@ -248,23 +255,42 @@ fn efeitos(world: World<'_>, q: &Quem<'_>, sub: &str, args: &[&str]) -> Res {
     vestir(world, eu);
     Ok(texto)
 }
-fn vestir(world: World<'_>, id: &str) {
-    let uso = ver(world, |d| d.contas.get(id).map(|c| [0, 1, 2].map(|t| zonas::enfeite(&c.uso[t])))).ok().flatten().unwrap_or_default();
-    let mut v = tranca(&VESTIDOS);
-    if uso.iter().any(Option::is_some) { v.insert(id.into(), uso); } else { v.remove(id); }
+/// Onde cada um estava há pouco: o servidor não recebe a velocidade de quem anda, só o lugar.
+static PASSOS: Mutex<BTreeMap<Id, [f64; 3]>> = Mutex::new(BTreeMap::new());
+impl Conta {
+    fn vaga(&mut self, tipo: usize) -> &mut String {
+        if tipo < 3 { &mut self.uso[tipo] } else { &mut self.especial }
+    }
 }
-fn enfeitar(api: &Api, world: World<'_>, e: Entity<'_>, uso: [Option<&Enfeite>; 3], tick: u64) {
+fn vestir(world: World<'_>, id: &str) {
+    let uso = ver(world, |d| d.contas.get(id).map(|c| ([&c.uso[0], &c.uso[1], &c.uso[2], &c.especial].map(|u| zonas::enfeite(u)), c.discreto))).ok().flatten().unwrap_or_default();
+    let mut v = tranca(&VESTIDOS);
+    if uso.0.iter().any(Option::is_some) { v.insert(id.into(), uso); } else { v.remove(id); }
+}
+fn enfeitar(api: &Api, world: World<'_>, e: Entity<'_>, id: &str, (uso, discreto): Roupa, tick: u64) {
     let Some(v) = e.view() else { return };
-    let (p, andando) = (v.position, v.motion[0].hypot(v.motion[2]) > 0.03);
-    if let (Some(r), true, 0) = (uso[0], andando, tick % 3) {
-        api.efeitos.particles(world, r.particula, [p[0], p[1] + 0.15, p[2]], [0.12, 0.05, 0.12], 0.01, 2);
+    let p = v.position;
+    let andando = tick % 3 == 0 && tranca(&PASSOS).insert(id.into(), p).is_some_and(|a| (0.05..8.0).contains(&(p[0] - a[0]).hypot(p[2] - a[2])));
+    // Quem escondeu os próprios efeitos: manda um a um, só para os outros por perto.
+    let publico: Vec<Option<i32>> = if discreto {
+        api.entities.players(world).into_iter().filter(|n| api.entities.with_entity(world, *n, |o| api.mobs.uuid(o).map(hex).is_some_and(|o| o != id) && o.view().is_some_and(|o| (0..3).all(|k| (o.position[k] - p[k]).abs() < 40.0))) == Some(true)).map(Some).collect()
+    } else {
+        vec![None]
+    };
+    let solta = |qual: &str, onde: [f64; 3], espalha: [f64; 3], forca: f32, n: u32, opcao: ParticleOption<'_>| {
+        for quem in &publico {
+            api.efeitos.particles_with_options(world, qual, onde, espalha, forca, n, opcao, *quem);
+        }
+    };
+    if let (Some(r), true) = (uso[0], andando) {
+        solta(r.particula, [p[0], p[1] + 0.15, p[2]], [0.12, 0.05, 0.12], 0.01, 2, ParticleOption::None);
     }
     #[allow(clippy::cast_precision_loss)]
     let fase = tick as f64;
     if let (Some(a), 0) = (uso[1], tick % 4) {
         for k in 0..3 {
             let t = fase * 0.12 + f64::from(k) * std::f64::consts::TAU / 3.0;
-            api.efeitos.particles(world, a.particula, [p[0] + t.cos() * 0.9, p[1] + 0.3 + (fase * 0.05 + f64::from(k)).sin().abs() * 1.4, p[2] + t.sin() * 0.9], [0.0; 3], 0.0, 1);
+            solta(a.particula, [p[0] + t.cos() * 0.9, p[1] + 0.3 + (fase * 0.05 + f64::from(k)).sin().abs() * 1.4, p[2] + t.sin() * 0.9], [0.0; 3], 0.0, 1, ParticleOption::None);
         }
     }
     if let (Some(a), 0, None) = (uso[2], tick % 4, e.vehicle()) {
@@ -277,9 +303,14 @@ fn enfeitar(api: &Api, world: World<'_>, e: Entity<'_>, uso: [Option<&Enfeite>; 
                     let (fora, alto) = ((0.12 + l * (1.0 - q * 0.16)) * bate, 1.35 + l * (0.55 - q * 0.38));
                     let atras = 0.32 + l * 0.18;
                     let ponto = [p[0] + c * fora * lado + s * atras, p[1] + alto, p[2] + s * fora * lado - c * atras];
-                    api.efeitos.particles_with_options(world, "minecraft:dust", ponto, [0.0; 3], 0.0, 1, ParticleOption::Dust { rgb: a.cores[usize::from(k < 3)], scale: 0.9 }, None);
+                    solta("minecraft:dust", ponto, [0.0; 3], 0.0, 1, ParticleOption::Dust { rgb: a.cores[usize::from(k < 3)], scale: 0.9 });
                 }
             }
+        }
+    }
+    if let (Some(a), 0) = (uso[3], tick % formas::PASSO) {
+        for (q, rgb, scale) in formas::desenhar(a.chave, tick) {
+            solta("minecraft:dust", [p[0] + q[0], p[1] + q[1], p[2] + q[2]], [0.0; 3], 0.0, 1, ParticleOption::Dust { rgb, scale });
         }
     }
 }
@@ -937,7 +968,7 @@ pub(super) fn tique(world: World<'_>, tick: u64) {
             }
             let uso = tranca(&VESTIDOS).get(&id).copied();
             if let Some(uso) = uso {
-                enfeitar(api, world, e, uso, tick);
+                enfeitar(api, world, e, &id, uso, tick);
             }
             let Some(zona) = zonas::em(v.position) else { return };
             // A ilha mais funda acaba 54 blocos abaixo do chão. Caiu da borda: volta para a chegada em vez de despencar no mundo.

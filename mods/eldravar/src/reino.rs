@@ -156,6 +156,10 @@ struct Conta {
     /// Rastros, auras e asas liberados e os que estão em uso, um de cada tipo.
     enfeites: BTreeSet<String>,
     uso: [String; 3],
+    /// Efeito especial em uso. Fica separado para o registro antigo continuar valendo.
+    especial: String,
+    /// Não vê os próprios efeitos, para não atrapalhar a mira.
+    discreto: bool,
     /// Dia do último giro grátis da roleta.
     giro: u64,
     recordes: BTreeMap<String, u64>,
@@ -455,7 +459,7 @@ const COMANDOS: [(&str, &str, &[&str]); 32] = [
     ("duelo", "Desafia alguém na arena", &["", "aceitar", "assistir", "<jogador>"]),
     ("dungeon", "Viaja para a Masmorra e começa as ondas", &["", "comecar"]),
     ("evoluir", "Sobe de nível com material e coroas", &["", "subir"]),
-    ("efeitos", "Rastros, asas e auras", &["", "rastro", "aura", "asas", "usar <nome>", "comprar <nome>", "tirar"]),
+    ("efeitos", "Rastros, asas e auras", &["", "rastro", "aura", "asas", "especial", "esconder", "usar <nome>", "comprar <nome>", "tirar"]),
     ("roleta", "Roleta da Sorte, paga com coroas do jogo", &["", "girar"]),
     ("jogo", "Jogos do lobby e recordes", &["", "chao", "luzes", "torre", "sair"]),
     ("spawn", "Viaja para Pedralva", &[""]),

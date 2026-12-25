@@ -3,6 +3,7 @@ mod estabulo;
 mod evento;
 mod historia;
 mod reino;
+mod formas;
 mod zonas;
 
 use moddedmc_api::{

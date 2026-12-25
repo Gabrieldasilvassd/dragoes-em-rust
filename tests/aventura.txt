@@ -77,6 +77,15 @@ bot cmd efeitos comprar fumaca
 await 5 usando Fuma|j. . seu
 bot cmd efeitos
 await 5 Rastros: Fuma
+# especial: precisa de nível, e só o que é seu dá para usar
+bot cmd efeitos especial
+await 5 na roleta
+wait 0.5
+bot cmd efeitos comprar molecula
+await 5 pede o n.vel 6
+bot cmd efeitos usar raios
+await 5 Esse ainda n
+wait 0.5
 # luzes: a acesa muda de lugar; clicar em todas acerta pelo menos uma
 cmd tp ana 19945.5 216 19946.5
 wait 0.5

@@ -96,6 +96,63 @@ wait 1.1
 await-cmd 5 is 35 && attribute ana minecraft:max_health get
 bot cmd evoluir subir
 await 5 Faltam 1 de Cora
+# efeitos especiais: os 13 que cabem no nível 15, um depois do outro, e o modo de esconder
+cmd give ana eldravar:coroa 2000
+wait 0.5
+bot cmd depositar 2000
+wait 1.1
+cmd give ana eldravar:coroa 2000
+wait 0.5
+bot cmd depositar 2000
+wait 1.1
+bot cmd efeitos comprar halo
+await 5 usando Halo
+wait 1.1
+bot cmd efeitos comprar pulso
+await 5 usando Onda
+wait 1.1
+bot cmd efeitos comprar dna
+await 5 usando H
+wait 1.1
+bot cmd efeitos comprar arcoiris
+await 5 usando Arco
+wait 1.1
+bot cmd efeitos comprar molecula
+await 5 usando Mol
+wait 1.1
+bot cmd efeitos comprar nuvem
+await 5 usando Nuvem
+wait 1.1
+bot cmd efeitos comprar raios
+await 5 usando Raios
+wait 1.1
+bot cmd efeitos comprar runa
+await 5 usando C
+wait 1.1
+bot cmd efeitos comprar planetas
+await 5 usando Planetas
+wait 1.1
+bot cmd efeitos comprar escudo
+await 5 usando Esfera
+wait 1.1
+bot cmd efeitos comprar vortice
+await 5 usando V
+wait 1.1
+bot cmd efeitos comprar furia
+await 5 usando Raios
+wait 1.1
+bot cmd efeitos comprar correntes
+await 5 usando Correntes
+wait 1.1
+bot cmd efeitos esconder
+await 5 outros veem
+wait 1.1
+bot cmd efeitos
+await 5 Especiais: Correntes
+wait 1.1
+bot cmd efeitos esconder
+await 5 voltou a ver
+wait 1.1
 # caça: nasce monstro com nome e o material cai
 bot cmd pve bosque
 await-cmd 8 Test passed && execute if entity @a[name=ana,x=20000,y=216,z=20666,distance=..4]
@@ -203,4 +260,7 @@ await 40 \[bot\] joined as ana
 await-cmd 10 is 35 && attribute ana minecraft:max_health get
 bot cmd evoluir
 await 5 n.vel 15 de 20
+wait 1
+bot cmd efeitos
+await 5 Especiais: Correntes
 stop

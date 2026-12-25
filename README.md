@@ -104,9 +104,13 @@ Quem chega recebe 20 coroas e escolhe um reino. A escolha é definitiva, rende m
 | `/evoluir` | 20 níveis pagos com material e coroas, com mais vida e dano |
 | `/dungeon` | Cinco ondas e um chefe, a partir do nível 15 |
 | `/duelo`, `/pvp` | Lutas em que quem cai não perde itens |
-| `/efeitos` | Rastros, auras e asas |
+| `/efeitos` | Rastros, auras, asas e efeitos especiais, só visuais |
 | `/roleta` | Um giro grátis por dia, com as chances à mostra; só usa coroas do jogo |
 | `/jogo` | Chão que Some, Caça às Luzes e Corrida da Torre |
+
+<p align="center"><img src="docs/efeitos.gif" alt="Os 17 efeitos especiais em movimento em volta de um boneco"></p>
+
+*Prévia desenhada fora do jogo com os pontos reais de cada efeito.*
 
 ## Moeda, peixes e lâminas
 

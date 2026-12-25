@@ -87,14 +87,14 @@ pub struct Enfeite {
     /// Cores das asas, da ponta e do meio.
     pub cores: [[u8; 3]; 2],
 }
-pub const TIPOS: [(&str, &str); 3] = [("rastro", "Rastros"), ("aura", "Auras"), ("asas", "Asas")];
+pub const TIPOS: [(&str, &str); 4] = [("rastro", "Rastros"), ("aura", "Auras"), ("asas", "Asas"), ("especial", "Especiais")];
 const fn p(tipo: usize, chave: &'static str, nome: &'static str, preco: u64, nivel: usize, particula: &'static str) -> Enfeite {
     Enfeite { chave, nome, tipo, preco, nivel, particula, cores: [[0; 3]; 2] }
 }
 const fn a(chave: &'static str, nome: &'static str, preco: u64, nivel: usize, cores: [[u8; 3]; 2]) -> Enfeite {
     Enfeite { chave, nome, tipo: 2, preco, nivel, particula: "", cores }
 }
-pub const ENFEITES: [Enfeite; 20] = [
+pub const ENFEITES: [Enfeite; 37] = [
     p(0, "fumaca", "Fumaça", 40, 0, "minecraft:smoke"),
     p(0, "chamas", "Pegadas de Fogo", 80, 2, "minecraft:flame"),
     p(0, "neve", "Neve Fina", 80, 2, "minecraft:snowflake"),
@@ -115,6 +115,24 @@ pub const ENFEITES: [Enfeite; 20] = [
     a("asas_dragao", "Asas de Dragão", 900, 18, [[20, 110, 50], [90, 220, 110]]),
     a("asas_anjo", "Asas de Luz", 0, 0, [[255, 255, 255], [255, 240, 190]]),
     a("asas_reais", "Asas Reais", 0, 0, [[232, 180, 52], [255, 236, 150]]),
+    // As formas destes ficam em formas.rs.
+    p(3, "halo", "Halo", 80, 2, ""),
+    p(3, "pulso", "Onda de Calor", 100, 3, ""),
+    p(3, "dna", "Hélice Dupla", 150, 4, ""),
+    p(3, "arcoiris", "Arco-íris", 180, 5, ""),
+    p(3, "molecula", "Molécula", 200, 6, ""),
+    p(3, "nuvem", "Nuvem de Chuva", 220, 7, ""),
+    p(3, "raios", "Raios", 260, 8, ""),
+    p(3, "runa", "Círculo Mágico", 280, 9, ""),
+    p(3, "planetas", "Planetas", 300, 10, ""),
+    p(3, "escudo", "Esfera de Energia", 320, 11, ""),
+    p(3, "vortice", "Vórtice", 340, 12, ""),
+    p(3, "furia", "Raios da Fúria", 380, 13, ""),
+    p(3, "correntes", "Correntes", 420, 14, ""),
+    p(3, "serpente", "Dragão Serpente", 700, 16, ""),
+    p(3, "coroa", "Coroa de Fogo", 0, 0, ""),
+    p(3, "galaxia", "Galáxia", 0, 0, ""),
+    p(3, "cubo", "Cubo de Luz", 0, 0, ""),
 ];
 pub fn enfeite(chave: &str) -> Option<&'static Enfeite> {
     ENFEITES.iter().find(|e| e.chave == chave)
