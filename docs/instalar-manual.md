@@ -60,14 +60,15 @@ Ainda não foi? [Conte aqui o que apareceu](https://github.com/Gabrieldasilvassd
 
 Dá para jogar sem eles. Os autores não deixam colocar estes no nosso ZIP, então baixe na página oficial e ponha o arquivo na pasta indicada, sem extrair.
 
-| Extra | O que faz | Pasta |
-| --- | --- | --- |
-| [Better Combat](https://modrinth.com/mod/better-combat/version/8Vyq1h9a) e [EMF Compat: Better Combat](https://modrinth.com/mod/emf-compat-better-combat/version/2tSBug0a) | Golpes animados. Baixe os dois | `eldravar\mods` |
-| [Not Enough Animations](https://modrinth.com/mod/not-enough-animations/version/U91Zwupb) | Mais animações do personagem | `eldravar\mods` |
-| [Excalibur](https://modrinth.com/resourcepack/excal/version/lk2oxwrP) | Texturas medievais | `eldravar\resourcepacks` |
-| [Excalibur + Fresh Animations](https://modrinth.com/resourcepack/excalibur-fresh-animations/version/WTykisxY) | Junta as texturas com as animações dos bichos | `eldravar\resourcepacks` |
-| [FA Player Extension](https://modrinth.com/resourcepack/fa-player-extension/version/Wj7NeGjP) | Animação do rosto e do corpo do jogador | `eldravar\resourcepacks` |
-| [Complementary Reimagined](https://modrinth.com/shader/complementary-reimagined/version/fokAwHpM) | Shader mais bonito, pede placa melhor | `eldravar\shaderpacks` |
+| Extra | O que faz | Baixar | Pasta |
+| --- | --- | --- | --- |
+| [Better Combat](https://modrinth.com/mod/better-combat) | Golpes animados | **[Baixar](https://cdn.modrinth.com/data/5sy6g3kz/versions/8Vyq1h9a/bettercombat-fabric-3.2.2%2B26.3.jar)** | `eldravar\mods` |
+| [EMF Compat: Better Combat](https://modrinth.com/mod/emf-compat-better-combat) | Vai junto com o Better Combat | **[Baixar](https://cdn.modrinth.com/data/Smytm33T/versions/2tSBug0a/emf_compat_better_combat_fabric_26.3_2.1.2.jar)** | `eldravar\mods` |
+| [Not Enough Animations](https://modrinth.com/mod/not-enough-animations) | Mais animações do personagem | **[Baixar](https://cdn.modrinth.com/data/MPCX6s5C/versions/U91Zwupb/notenoughanimations-fabric-1.12.8-mc26.3.jar)** | `eldravar\mods` |
+| [Excalibur](https://modrinth.com/resourcepack/excal) | Texturas medievais | **[Baixar](https://cdn.modrinth.com/data/hJAzl1Bs/versions/lk2oxwrP/Excalibur_V26.3_01.zip)** | `eldravar\resourcepacks` |
+| [Excalibur + Fresh Animations](https://modrinth.com/resourcepack/excalibur-fresh-animations) | Junta as texturas com as animações dos bichos | **[Baixar](https://cdn.modrinth.com/data/yiTthr0O/versions/WTykisxY/EFA%201.11.2%20Hotfix%201.zip)** | `eldravar\resourcepacks` |
+| [FA Player Extension](https://modrinth.com/resourcepack/fa-player-extension) | Rosto e corpo do jogador animados | **[Baixar](https://cdn.modrinth.com/data/TAIMVZCL/versions/Wj7NeGjP/FA%2BPlayer-v1.1.zip)** | `eldravar\resourcepacks` |
+| [Complementary Reimagined](https://modrinth.com/shader/complementary-reimagined) | Shader mais bonito, pede placa melhor | **[Baixar](https://cdn.modrinth.com/data/HVnmMxH1/versions/fokAwHpM/ComplementaryReimagined_r5.10.1.zip)** | `eldravar\shaderpacks` |
 
 As texturas precisam ser ligadas no jogo: Opções, Pacotes de recursos.
 
