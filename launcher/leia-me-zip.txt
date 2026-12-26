@@ -1,0 +1,23 @@
+ELDRAVAR - INSTALAÇÃO MANUAL
+
+Você precisa do Minecraft Java original, com o launcher oficial.
+Abra o Minecraft normal (26.3) pelo menos uma vez antes de começar.
+
+1. Feche o jogo e o launcher do Minecraft.
+2. Aperte as teclas Windows + R, escreva  %appdata%\.minecraft  e dê Enter.
+3. Copie as pastas "eldravar" e "versions" para dentro da pasta que abriu.
+   Se o Windows perguntar, aceite juntar as pastas. Nada seu é apagado.
+4. Abra o launcher do Minecraft e vá em Instalações > Nova instalação.
+5. Nome: Eldravar
+   Versão: Eldravar-26.3 (procure perto do fim da lista)
+   Diretório do jogo: clique em Procurar e escolha a pasta "eldravar"
+   que você copiou para dentro da .minecraft.
+6. Clique em Instalar e depois em Jogar. O jogo já entra no servidor.
+
+O launcher avisa que a instalação é modificada. É por causa dos mods.
+
+Guia com imagens, extras e ajuda:
+https://github.com/Gabrieldasilvassd/dragoes-em-rust/blob/main/docs/instalar-manual.md
+
+NÃO É UM PRODUTO OFICIAL DO MINECRAFT. NÃO FOI APROVADO PELA MOJANG OU
+PELA MICROSOFT, NEM TEM VÍNCULO COM ELAS.

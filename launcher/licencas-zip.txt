@@ -1,0 +1,16 @@
+Mods e pacotes deste ZIP, sem nenhuma alteração. O código e a licença de cada um estão na página oficial.
+
+moddedMC companion           MIT ou Apache-2.0   https://github.com/Gabrieldasilvassd/dragoes-em-rust
+Fabric API                   Apache-2.0          https://modrinth.com/mod/fabric-api
+GeckoLib                     MIT                 https://modrinth.com/mod/geckolib
+Player Animation Library     MIT                 https://modrinth.com/mod/player-animation-library
+WAIG                         MIT                 https://modrinth.com/mod/waig
+Cloth Config                 LGPL-3.0            https://modrinth.com/mod/cloth-config
+Entity Model Features        LGPL-3.0            https://modrinth.com/mod/entity-model-features
+Entity Texture Features      LGPL-3.0            https://modrinth.com/mod/entitytexturefeatures
+EMF Compat Core              GPL-3.0             https://modrinth.com/mod/emf-compat-core
+Iris                         LGPL-3.0            https://modrinth.com/mod/iris
+Sodium                       PolyForm Shield 1.0.0  https://modrinth.com/mod/sodium
+                             https://polyformproject.org/licenses/shield/1.0.0
+MakeUp UltraFast             LGPL-3.0 ou depois  https://modrinth.com/shader/makeup-ultra-fast-shaders
+Fresh Animations, de FreshLX termos próprios     https://modrinth.com/resourcepack/fresh-animations
